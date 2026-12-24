@@ -57,7 +57,7 @@ export const SKILL_KINDS = {
 
   // 숨 고르기
   heal(scene, sk) {
-    if (scene.player.hp >= scene.player.maxHp) {
+    if (scene.player.hp >= scene.player.maxHp && !sk.burstMul) {
       scene.toast.show('체력이 가득합니다');
       return false;
     }
@@ -67,6 +67,12 @@ export const SKILL_KINDS = {
     scene.healPlayer(Math.max(1, Math.ceil(scene.player.maxHp * sk.healRatio)), false, true);
     // 이어서 hotMs 동안 hotRatio만큼 조금씩 더(MapScene.updateRecovery)
     if (sk.hotRatio && sk.hotMs) scene.hot = { left: sk.hotMs, perMs: (scene.player.maxHp * sk.hotRatio) / sk.hotMs, acc: 0 };
+    // 숨 고르기를 주로 합친 무예: 둘레에 부의 기운이 터짐
+    if (sk.burstMul) {
+      const hits = scene.monstersInCircle(scene.pos.x, scene.pos.y, sk.burstRadius)
+        .map((m) => scene.impactHit(m, scene.dirTo(m), scene.skillBase() * sk.burstMul, { kind: 'skill', knockbackPx: 6, quiet: true }));
+      scene.multiHitFeedback(hits, 0.6, 1.2);
+    }
     scene.sfx.play('heal');
     return true;
   },

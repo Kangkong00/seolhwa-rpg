@@ -12,9 +12,10 @@ import { num1, pct1 } from '../ui/format.js';
 import { maxCraft, craft, tryMix } from '../core/craft.js';
 import { itemIcon, charIcon, paintIcon } from '../ui/itemIcon.js';
 import { josa } from '../ui/josa.js';
+import { fusionMenu } from './fusionMenu.js';
 import { openItemInfo, useText } from './itemInfoView.js';
 
-const MENU_LABEL = { buy: '사기', sell: '팔기', learn: '무예 배우기', paint: '꾸미기', craft: '만들기', refine: '다듬기', mix: '섞어 보기', talk: '대화' };
+const MENU_LABEL = { buy: '사기', sell: '팔기', learn: '무예 배우기', paint: '꾸미기', craft: '만들기', refine: '다듬기', mix: '섞어 보기', fuse: '합치기', talk: '대화' };
 
 export class NpcMenu {
   constructor(scene) {
@@ -402,15 +403,15 @@ export class NpcMenu {
     this.panel.render({
       title: `${this.npc.name} · 무예 배우기`,
       text: message || '무예는 엽전과, 몸으로 구해 온 것을 내고 배우는 걸세.',
-      list: skills.map((sk) => {
+      list: skills.filter((k) => !k.fused).map((sk) => {
         const known = learned.includes(sk.id);
         const c = canLearn(sk, progress, equip, learned, itemDefs, this.s.treeOpts());
         const req = `레벨 ${(sk.requires && sk.requires.level) || 1} · ${this.costText(sk)}`;
         return {
           icon: sk.image ? itemIcon({ icon: sk.image, name: sk.icon, iconText: sk.icon }) : charIcon(sk.icon),
           label: sk.name,
-          sub: known ? `배움${sk.type === 'passive' ? ' · 패시브' : ''} · ${sk.desc}` : c.ok ? `${req} · 배울 수 있음` : `${req} · 모자람: ${c.reasons.join(', ')}`,
-          right: known ? '배움' : '',
+          sub: c.gone ? `${c.gone} 안에 들어 있음` : known ? `배움${sk.type === 'passive' ? ' · 패시브' : ''} · ${sk.desc}` : c.ok ? `${req} · 배울 수 있음` : `${req} · 모자람: ${c.reasons.join(', ')}`,
+          right: known ? '배움' : c.gone ? '합쳐짐' : '',
           disabled: known || !c.ok,
           onClick: () => {
             const r = learnSkill(sk, progress, equip, learned, itemDefs, this.s.treeOpts());
@@ -491,3 +492,5 @@ export class NpcMenu {
     this.panel.render(view);
   }
 }
+
+Object.assign(NpcMenu.prototype, fusionMenu);

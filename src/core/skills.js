@@ -2,13 +2,15 @@
 import { countItem, removeItem } from './equipment.js';
 
 // 배울 수 있는지. 반환: { ok, reasons: [모자란 것 설명], needSkills: [앞 무예 id] }
-// opts.tree: 무예 트리 규칙(requiresSkill — 앞 무예를 모두 배워야 함, data/game.json skillTreeRequires), opts.names: id → 이름
+// opts.tree: 무예 트리 규칙(requiresSkill — 앞 무예를 모두 배워야 함, data/game.json skillTreeRequires), opts.names: id → 이름, opts.ever: 한 번이라도 배운 무예(앞 무예 검사), opts.gone(id): 다른 무예에 들어갔으면 그 이름
 export function canLearn(skill, progress, inv, learned, itemDefs, opts = {}) {
   const reasons = [];
   if (learned.includes(skill.id)) return { ok: false, reasons: ['이미 배운 무예'], needSkills: [] };
+  const into = opts.gone && opts.gone(skill.id);
+  if (into) return { ok: false, reasons: [`${into}에 들어감`], needSkills: [], gone: into };
   const req = skill.requires || {};
   if (req.level && progress.level < req.level) reasons.push(`레벨 ${req.level} 필요`);
-  const needSkills = opts.tree ? missingSkills(skill, learned) : [];
+  const needSkills = opts.tree ? missingSkills(skill, opts.ever ? [...opts.ever, ...learned] : learned) : [];
   if (needSkills.length) reasons.push(`앞 무예 필요(${needSkills.map((id) => (opts.names && opts.names[id]) || id).join('·')})`);
   const cost = skill.cost || {};
   if (cost.coins && inv.coins < cost.coins) reasons.push('엽전 모자람');

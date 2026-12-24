@@ -203,6 +203,14 @@ export class AdminPanel {
     });
     learnAll.disabled = !left;
     body.appendChild(this.row('무예', learnAll));
+    // 무예 합성 시험: 재료·엽전을 채우고 합치기 창을 바로 엶(숙련은 아래에서)
+    body.appendChild(this.row('무예 합성', this.btn('재료 받고 합치기 열기', () => {
+      addItem(s.equip, s.itemDefs, s.d.fusion.skill.bossItems[0], 5);
+      s.equip.coins += 200000;
+      this.close();
+      s.openNpc(s.d.npcs.npcs.find((n) => n.menu.includes('fuse')));
+      s.npcMenu.fuse();
+    })));
     // 액티브가 칸보다 많아 시험하기 쉽게: 배운 액티브를 from번째부터 순서대로 칸에 넣고 남는 칸은 비움
     const fill = (from) => {
       const act = s.skills.filter((k) => k.type !== 'passive' && s.learned.includes(k.id)).map((k) => k.id).slice(from, from + s.skillSlots.length);

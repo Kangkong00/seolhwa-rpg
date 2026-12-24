@@ -5,6 +5,7 @@
 // 넣기를 누르면 무예 칸 9개(화면 숫자패드와 같은 3×3)가 나오고 화면 숫자패드도 깜빡임 — 어느 쪽 칸을 눌러도 그 칸에 넣음
 // (다른 칸에 있으면 맞바꿈). 찬 칸은 [빼기]. 숫자패드 칸을 길게 누르면 그 칸을 고른 채 열림(showSlot).
 // 배우기는 우물가 늙은 군관에게서(여기서는 보기만). 위쪽 '무예' 단추로 열고 닫음, PC는 K. getScene() = 지금 MapScene
+import { renameFused, discardFused } from '../core/fusion.js';
 import { placeInSlot, clearSlot, canLearn } from '../core/skills.js';
 import { masteryProgress, masteryBonus, applyMastery, hasMastery, masteryName, nameRank, nextMasteryName } from '../core/mastery.js';
 import { charIcon } from './itemIcon.js';
@@ -45,7 +46,7 @@ export function skillDamageText(s, sk) {
   const n = (mul) => formatNum(Math.round(base * mul));
   switch (sk.kind) {
     case 'heal':
-      return `체력 ${Math.round(sk.healRatio * 100)}% + ${sk.hotMs / 1000}초 동안 ${Math.round((sk.hotRatio || 0) * 100)}%`;
+      return `체력 ${Math.round(sk.healRatio * 100)}% + ${sk.hotMs / 1000}초 동안 ${Math.round((sk.hotRatio || 0) * 100)}%${sk.burstMul ? ` · 둘레에 약 ${n(sk.burstMul)}` : ''}`;
     case 'chain':
       return `약 ${n(sk.damageMul)} × ${sk.hits - 1}번 + ${n(sk.lastDamageMul || sk.damageMul)}`;
     case 'spin':
@@ -157,6 +158,8 @@ export class SkillPanel {
   stateOf(sk) {
     const s = this.s;
     if (s.learned.includes(sk.id)) return { st: 'learned', why: '' };
+    const into = s.goneName(sk.id);
+    if (into) return { st: 'gone', why: `${into}에 들어감` };
     const c = canLearn(sk, s.progress, s.equip, s.learned, s.itemDefs, s.treeOpts());
     if (c.ok) return { st: 'can', why: '배울 수 있음' };
     if (s.progress.level < lv(sk)) return { st: 'locked', why: `레벨 ${lv(sk)}` };
@@ -187,6 +190,7 @@ export class SkillPanel {
     if (why && st !== 'learned') b.appendChild(el('span', 'sk-node-why', why));
     b.addEventListener('click', () => {
       this.sel = sk.id;
+      this.dropAsk = null;
       this.placing = false;
       this.message = '';
       this.render();
@@ -218,7 +222,7 @@ export class SkillPanel {
     const s = this.s;
     const byId = Object.fromEntries(s.skills.map((k) => [k.id, k]));
     const job = s.skills[0] && s.skills[0].job;
-    const mine = s.skills.filter((k) => !job || k.job === job);
+    const mine = s.skills.filter((k) => !k.fused && (!job || k.job === job));
     const branches = (s.d.skills.branches || []).filter((b) => b.id !== 'final');
     const was = this.box.querySelector('.sk-tree');
     const scroll = was ? was.scrollTop : 0;
@@ -266,6 +270,16 @@ export class SkillPanel {
       put(cell, rowOf(sk) + 2, at.length ? `${Math.min(...at) + 1} / ${Math.max(...at) + 2}` : '1');
     }
     tree.appendChild(cols);
+    // 합친 무예(docs/spec/fusion_design.md 1-4): 표 아래에 한 줄
+    const fused = s.skills.filter((k) => k.fused);
+    if (fused.length) {
+      const f = el('div', 'sk-fused');
+      f.appendChild(el('div', 'sk-col-title', `합친 무예 ${fused.length}/${s.d.fusion.skill.maxOwned}`));
+      const row = el('div', 'sk-fused-row');
+      for (const k of fused) row.appendChild(this.node(k));
+      f.appendChild(row);
+      tree.appendChild(f);
+    }
     main.appendChild(tree);
     // 오른쪽: 정보창
     main.appendChild(this.info(byId[this.sel]));
@@ -348,7 +362,7 @@ export class SkillPanel {
     top.appendChild(skillIcon(sk));
     const t = el('div');
     t.appendChild(el('div', 'sk-info-name', this.nameOf(sk)));
-    t.appendChild(el('div', 'sk-info-sub', `${brName}${sk.type === 'passive' ? ' · 패시브(늘 켜짐)' : ''} · 레벨 ${lv(sk)}`));
+    t.appendChild(el('div', 'sk-info-sub', sk.fused ? `합친 무예 · ${sk.gen}차${sk.rec.great ? ' · 대성공' : ''}` : `${brName}${sk.type === 'passive' ? ' · 패시브(늘 켜짐)' : ''} · 레벨 ${lv(sk)}`));
     top.appendChild(t);
     box.appendChild(top);
     const lines = [];
@@ -380,7 +394,7 @@ export class SkillPanel {
     }
     const cost = sk.cost || {};
     const items = Object.entries(cost.items || {}).map(([id, n]) => `${(s.itemDefs[id] && s.itemDefs[id].name) || id} ${n}`);
-    lines.push(`값 ${s.coinsText(cost.coins || 0)}${items.length ? ` + ${items.join(', ')}` : ''}`);
+    if (!sk.fused) lines.push(`값 ${s.coinsText(cost.coins || 0)}${items.length ? ` + ${items.join(', ')}` : ''}`);
     if (sk.type !== 'passive') lines.push(`기다림 ${Math.round((sk.cooldownMs * s.skillCooldownMul(sk)) / 100) / 10}초`);
     const dmg = skillDamageText(s, msk);
     if (dmg) lines.push(`데미지 ${dmg}`);
@@ -395,6 +409,7 @@ export class SkillPanel {
     box.appendChild(el('div', 'sk-info-desc', sk.desc));
     const { st, why } = this.stateOf(sk);
     if (st !== 'learned') box.appendChild(el('div', 'sk-info-why', st === 'can' ? '늙은 군관에게 배울 수 있습니다' : why));
+    if (sk.fused) box.appendChild(this.fusedActs(sk));
     if (st === 'learned' && sk.type !== 'passive') {
       const at = s.skillSlots.indexOf(sk.id);
       const put = el('button', 'primary', at >= 0 ? `${at + 1}번 칸 · 다른 칸으로` : '무예 칸에 넣기');
@@ -419,6 +434,43 @@ export class SkillPanel {
     // 무예 칸 3×3은 늘 보임(넣는 중이면 누른 칸에 넣음) — 화면 숫자패드와 같은 칸
     box.appendChild(this.slotRow(this.placing && st === 'learned' && sk.type !== 'passive' ? sk : null));
     return box;
+  }
+
+  // 합친 무예: 이름 바꾸기·버리기(두 번 눌러야 버림)
+  fusedActs(sk) {
+    const s = this.s;
+    const cfg = s.d.fusion.skill;
+    const acts = el('div', 'sk-info-acts sk-rename');
+    const input = el('input');
+    input.type = 'text';
+    input.value = sk.rec.name;
+    input.setAttribute('aria-label', `무예 이름(${cfg.nameMax}자까지)`);
+    for (const k of ['keydown', 'keyup', 'keypress']) input.addEventListener(k, (e) => e.stopPropagation()); // 글자가 게임 키로 가지 않게
+    const ok = el('button', '', '이름 바꾸기');
+    ok.type = 'button';
+    ok.addEventListener('click', () => {
+      if (!renameFused(sk.rec, input.value, cfg)) return;
+      s.refreshFused();
+      this.changed(`이름을 ${josa(sk.rec.name, '으로', '로')} 바꿨습니다`);
+    });
+    const del = el('button', '', this.dropAsk === sk.id ? '정말 버리기' : '버리기');
+    del.type = 'button';
+    del.addEventListener('click', () => {
+      if (this.dropAsk !== sk.id) {
+        this.dropAsk = sk.id;
+        this.message = '버리면 되돌릴 수 없습니다. 안에 든 무예도 돌아오지 않습니다';
+        this.render();
+        return;
+      }
+      this.dropAsk = null;
+      const name = this.nameOf(sk);
+      discardFused(sk.id, s.fuseState());
+      this.sel = null;
+      s.refreshFused();
+      this.changed(`${josa(name, '을', '를')} 버렸습니다`);
+    });
+    acts.append(input, ok, del);
+    return acts;
   }
 
   // 무예 칸 = 화면 오른쪽 아래 숫자패드와 같은 3×3(위 7·8·9, 가운데 4·5·6, 아래 1·2·3, 공격·무예창 칸 빼고 docs/spec/feedback_1031.md 2).

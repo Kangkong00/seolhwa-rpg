@@ -65,8 +65,8 @@ docs/          문서 사본
 | [docs/spec/tiers.md](docs/spec/tiers.md) | **구간표(2026-10-18)**: 레벨 1~40, 사냥터 9곳(뱀굴~산군굴), 몬스터 수치, 구간별 장비(모자·토시·신발·팔찌·옷), 레벨 표 40까지, 뒷산 오솔길 |
 | [docs/spec/weapon_list.md](docs/spec/weapon_list.md) | **무기 목록 v2(2026-10-18)**: 20종(구간마다 2자루, 둘째는 우두머리 재료로 제작), 디자인·무기별 고유 연출(`fx`) |
 | [docs/spec/skills_impact.md](docs/spec/skills_impact.md) | **타격감·무예 확장(2026-10-18)**: 멈춤·흔들림 키움, 타격 섬광·베인 자국·회심·쓰러뜨림 연출, 무예 13개(새 10개)·무예 칸 4개·무예창, 직업 대비 `job` |
-| [docs/spec/mastery_fusion.md](docs/spec/mastery_fusion.md) | **숙련(무예·무기·능력치)과 무예 합성(2개씩, 실패 있음) 방향 + 합성 제안 v1(성질 섞기 + 무작위, 2026-10-22 결정, 강콩 확인 전 — 코드 아직 안 함)** |
-| [docs/spec/fusion_design.md](docs/spec/fusion_design.md) | **무예 합성·무기 합성 설계 v1(2026-10-23, 강콩 확인 전 — 코드 아직 안 함)**: 공통 뼈대(주+부·씨앗·세기 상한·3차), 무예 성질 표, 무기 새김 2칸, 기운 맞춤, 비전 후보, 만드는 순서 |
+| [docs/spec/mastery_fusion.md](docs/spec/mastery_fusion.md) | **숙련(무예·무기·능력치)과 무예 합성(2개씩, 실패 있음) 방향(합성은 `fusion_design.md`에서 반영됨)** |
+| [docs/spec/fusion_design.md](docs/spec/fusion_design.md) | **무예 합성·무기 합성 설계 v1(2026-10-23, 2026-12-24 반영됨)**: 공통 뼈대(주+부·씨앗·세기 상한·3차), 무예 성질 표, 무기 새김 2칸, 기운 맞춤, 비전 후보, 만드는 순서 |
 | [docs/spec/items_fix_1022.md](docs/spec/items_fix_1022.md) | **아이템 고치기(2026-10-22)**: 전리품 사 주는 곳, 청동 환두도 650, 회복약 % (주먹밥 15%·탕약 50%), 새 약·술 6(인삼·녹용·탁주·약주·송순주·산삼), 기다림 묶음·술 버프 |
 | [docs/spec/secrets.md](docs/spec/secrets.md) | **숨은 장치 목록**(게임 안에서 안내 안 함): `secret: true` 규칙, 산삼, 비전 무예 |
 | [docs/spec/feedback_1110.md](docs/spec/feedback_1110.md) | **2026-11-10**: 가려지면 비쳐 보이기(`occlusionFade` — 내 캐릭터를 덮은 조각만 반투명), 휘두르기 끝 동작·칼 잔상·궤적 빛·발밑 먼지, 궤적 텍스처 누수 고침 |

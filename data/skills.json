@@ -13,9 +13,9 @@
     "healKinds": ["heal"],
     "counterKinds": ["stance"],
     "damageKeys": ["damageMul", "lastDamageMul", "finalDamageMul"],
-    "healKeys": ["healRatio", "hotRatio"],
+    "healKeys": ["healRatio", "hotRatio", "burstMul"],
     "counterKeys": ["counterMul"],
-    "rangeKeys": ["radius", "length", "distance", "starRadius", "finalRadius", "pullRadius"],
+    "rangeKeys": ["radius", "length", "distance", "starRadius", "finalRadius", "pullRadius", "burstRadius"],
     "tierLevels": [1, 10, 15, 20, 25, 30, 33, 36, 38],
     "countTiersBelow": 1,
     "healCombatMs": 5000,
@@ -123,7 +123,7 @@
   ],
   "skills": [
     {
-      "id": "power_slash",
+      "id": "power_slash", "fuse": {"energy": "blade", "effect": "push"},
       "t3Fx": "fx_t3_power",
       "image": "assets/items/icons/skill_power_slash.png",
       "name": "힘껏 베기",
@@ -157,7 +157,7 @@
       "branch": "sword"
     },
     {
-      "id": "breath",
+      "id": "breath", "fuse": {"energy": "breath", "effect": "heal"},
       "t3Fx": "fx_t3_breath",
       "image": "assets/items/icons/skill_breath.png",
       "name": "숨 고르기",
@@ -194,7 +194,7 @@
       "branch": "qi"
     },
     {
-      "id": "whirl",
+      "id": "whirl", "fuse": {"energy": "wind", "effect": "pull"},
       "t3Fx": "fx_t3_whirl",
       "image": "assets/items/icons/skill_whirl.png",
       "name": "휘돌려 베기",
@@ -229,7 +229,7 @@
       "branch": "wind"
     },
     {
-      "id": "triple_cut",
+      "id": "triple_cut", "fuse": {"energy": "blade", "effect": "crit"},
       "t3Fx": "fx_t3_triple",
       "name": "삼연참",
       "names": ["삼연참", "삼재검", "삼재연환검"],
@@ -264,7 +264,7 @@
       ]
     },
     {
-      "id": "dash_cut",
+      "id": "dash_cut", "fuse": {"energy": "wind", "effect": "stun"},
       "t3Fx": "fx_t3_dash",
       "name": "질풍참",
       "names": ["질풍참", "질풍일섬", "섬광질풍"],
@@ -299,7 +299,7 @@
       ]
     },
     {
-      "id": "roar",
+      "id": "roar", "fuse": {"energy": "qi", "effect": "stun"},
       "t3Fx": "fx_t3_roar",
       "name": "호통",
       "names": ["호통", "사자후", "대사자후"],
@@ -335,7 +335,7 @@
       ]
     },
     {
-      "id": "earth_split",
+      "id": "earth_split", "fuse": {"energy": "earth", "effect": "push"},
       "t3Fx": "fx_t3_earth",
       "name": "지축 가르기",
       "names": ["지축 가르기", "열지참", "천붕지열"],
@@ -377,7 +377,7 @@
       ]
     },
     {
-      "id": "sword_wind",
+      "id": "sword_wind", "fuse": {"energy": "wind", "effect": "pierce"},
       "t3Fx": "fx_t3_wind",
       "name": "검풍",
       "names": ["검풍", "검기", "만리검풍"],
@@ -409,7 +409,7 @@
       ]
     },
     {
-      "id": "counter",
+      "id": "counter", "fuse": {"energy": "qi", "effect": "guard"},
       "t3Fx": "fx_t3_counter",
       "name": "받아치기",
       "names": ["받아치기", "반격세", "금강반격"],
@@ -436,7 +436,7 @@
       ]
     },
     {
-      "id": "whirlwind",
+      "id": "whirlwind", "fuse": {"energy": "wind", "effect": "pull"},
       "t3Fx": "fx_t3_whirlwind",
       "name": "회오리 베기",
       "names": ["회오리 베기", "회선검", "용권풍"],
@@ -475,7 +475,7 @@
       ]
     },
     {
-      "id": "thunder_cut",
+      "id": "thunder_cut", "fuse": {"energy": "thunder", "effect": "stun"},
       "t3Fx": "fx_t3_thunder",
       "name": "뇌전참",
       "names": ["뇌전참", "뇌정검", "만뢰격"],
@@ -506,7 +506,7 @@
       ]
     },
     {
-      "id": "tiger_flash",
+      "id": "tiger_flash", "fuse": {"energy": "tiger", "effect": "crit"},
       "t3Fx": "fx_t3_tiger",
       "name": "백호일섬",
       "names": ["백호일섬", "백호참", "백호천섬"],
@@ -541,7 +541,7 @@
       ]
     },
     {
-      "id": "seven_star_dance",
+      "id": "seven_star_dance", "fuse": {"energy": "star", "effect": "crit"},
       "t3Fx": "fx_t3_seven",
       "name": "칠성검무",
       "names": ["칠성검무", "칠성검진", "북두칠성검"],

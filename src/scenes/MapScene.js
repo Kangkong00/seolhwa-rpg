@@ -9,6 +9,9 @@ import { loadOutfitImages, buildOutfitFrames, loadImage, downscale, loadHeadImag
 import { createEquipment, equipFromBag, unequip, canUnequip, useFromBag, addItem, countItem, removeItem } from '../core/equipment.js';
 import { createProgress, addExp, expToNext, maxHpFor, damageBonus, setLevel } from '../core/progress.js';
 import { totalStats, damageTaken, levelOk, passiveSum } from '../core/stats.js';
+import { normalizeFusions, fusedDefs, goneInto } from '../core/fusion.js';
+import { fuseIcon } from '../ui/fuseIcon.js';
+import { fuseHitMods, fuseAfterHit } from './fusedFx.js';
 import { killRewards, bagLuck, GroundDrops } from '../core/loot.js';
 import { Cooldowns, normalizeSlots, autoSlot } from '../core/skills.js';
 import { gradeOf, applyMastery, masteryBonus, cooldownMulWith, countsForMastery, addMasteryUse, normalizeMastery, hasMastery, masteryName, nameRank, fxStage, applyTierColors, tierColor } from '../core/mastery.js';
@@ -156,7 +159,10 @@ export class MapScene extends Phaser.Scene {
     // 레벨·경험치, 배운 무예, 의뢰: 저장된 것(맵을 옮겨도 이어짐)
     const eco = this.d.economy;
     if (!this.d.progress) this.d.progress = createProgress(save && save.progress);
-    if (!this.d.learned) this.d.learned = Array.isArray(save && save.skills) ? save.skills.filter((id) => this.d.skills.skills.some((s) => s.id === id)) : [];
+    // 합친 무예(docs/spec/fusion_design.md 1): 일지 → 정의
+    if (!this.d.fusions) this.d.fusions = normalizeFusions(save && save.fusions, this.d.skills.skills);
+    if (!this.d.fused) this.d.fused = this.buildFused();
+    if (!this.d.learned) this.d.learned = Array.isArray(save && save.skills) ? save.skills.filter((id) => this.d.fused[id] || this.d.skills.skills.some((s) => s.id === id)) : [];
     if (!this.d.quests) this.d.quests = save && save.quests && typeof save.quests === 'object' ? { ...save.quests } : {};
     // 쓰는 물건: 기다림 묶음·술(맵을 옮겨도 이어짐 — this.d, 저장은 안 함), 산삼 먹은 횟수·찾은 비밀(저장)
     if (!this.d.useState) this.d.useState = createUseState();
@@ -175,7 +181,9 @@ export class MapScene extends Phaser.Scene {
     this.cooldowns = this.d.cooldowns;
     this.skillSlots = this.d.skillSlots;
     this.act = null; // 오래 걸리는 무예를 하는 중(skillKinds.js setAct)
-    this.skills = this.d.skills.skills;
+    this.fuseCast = null;
+    this.fuseGuardMs = 0;
+    this.skills = this.ownSkills();
     this.questDefs = Object.fromEntries(this.d.questsData.quests.map((q) => [q.id, q]));
     // 주인공 체력: 맵을 옮겨도 이어짐. 처음이거나 쓰러졌다 다시 시작하면 가득. 최대 체력은 레벨에 따라
     const maxHp = this.maxHpNow();
@@ -289,6 +297,7 @@ export class MapScene extends Phaser.Scene {
     }
     this.npcPanel = this.d.npcPanel;
     this.skillButtons = this.d.skillButtons;
+    this.refreshFused();
     this.npcMenu = new NpcMenu(this);
     this.adminPanel = this.d.adminPanel;
     this.hud.setAdminWarn(this.d.admin.noDie || this.d.admin.oneHit || this.d.admin.noCooldown);
@@ -709,6 +718,7 @@ export class MapScene extends Phaser.Scene {
       progress: { ...this.progress },
       skills: [...this.learned],
       skillSlots: [...this.skillSlots],
+      fusions: this.d.fusions,
       skillMastery: { ...this.d.skillMastery },
       skillsEverLearned: (this.d.everLearned = [...new Set([...this.d.everLearned, ...this.learned])]),
       quests: { ...this.quests },
@@ -997,7 +1007,9 @@ export class MapScene extends Phaser.Scene {
     const fx = this.cfg.hitFx;
     const st = this.stats();
     // 은 팔찌·급소 노리기: 회심 확률 +, 급소 노리기: 회심 데미지 +
-    const critCfg = { ...im.crit, chance: im.crit.chance + st.critChance, damageMul: im.crit.damageMul + st.critDamageAdd };
+    const fm = fuseHitMods(this, o); // 합친 무예 덧효과·덧붙임
+    const damage0 = damage;
+    const critCfg = { ...im.crit, chance: im.crit.chance + st.critChance + (fm ? fm.crit : 0), damageMul: im.crit.damageMul + st.critDamageAdd };
     // 패시브 공격력 배율(검술 숙련·기세), 산군의 기백: 우두머리에게 +
     damage *= st.attackMul * (this.monsterDefs[target.type].boss ? st.bossDamageMul : 1);
     this.calmMs = 0;
@@ -1007,8 +1019,8 @@ export class MapScene extends Phaser.Scene {
     this.lastFought = { type: target.type, clone: !!target.clone };
     if (isSkill) this.noteMastery(target); // 무예 숙련 셈
     // 평타는 조금 더 밀려남(impact.knockbackMul)
-    const knock = (o.knockbackPx ?? this.cfg.attack.knockbackPx) * (isSkill ? 1 : im.knockbackMul);
-    const result = hitMonster(target, dir, this.adminDamage(target, roll.damage), knock, o.stunMs ?? this.cfg.attack.stunMs);
+    const knock = (o.knockbackPx ?? this.cfg.attack.knockbackPx) * (isSkill ? 1 : im.knockbackMul) + (fm ? fm.knock : 0);
+    const result = hitMonster(target, dir, this.adminDamage(target, roll.damage), knock, Math.max(o.stunMs ?? this.cfg.attack.stunMs, fm ? fm.stunMs : 0));
     const def = this.monsterDefs[target.type];
     const pr = this.d.getPixelRatio();
     const fxc = this.d.skills.fxCommon;
@@ -1055,6 +1067,7 @@ export class MapScene extends Phaser.Scene {
       this.playPok(tier);
     }
     this.afterHit(target, result, dir);
+    if (fm) fuseAfterHit(this, target, dir, damage0, result);
     return { ...result, crit: roll.crit };
   }
 
@@ -1190,11 +1203,11 @@ export class MapScene extends Phaser.Scene {
 
   // 무예 트리 규칙(앞 무예를 배워야 다음, data/game.json skillTreeRequires)
   treeOpts() {
-    return { tree: this.cfg.skillTreeRequires !== false, names: Object.fromEntries(this.skills.map((k) => [k.id, k.name])) };
+    return { tree: this.cfg.skillTreeRequires !== false, names: Object.fromEntries(this.skills.map((k) => [k.id, k.name])), ever: this.d.everLearned, gone: (id) => this.goneName(id) };
   }
 
   isActiveSkill(id) {
-    const sk = this.d.skills.skills.find((k) => k.id === id);
+    const sk = this.d.fused[id] || this.d.skills.skills.find((k) => k.id === id);
     return !!sk && sk.type !== 'passive';
   }
 
@@ -1445,11 +1458,12 @@ export class MapScene extends Phaser.Scene {
     // 효과 그림은 fxStyle을 보고 물들이고 키움(범위 그림은 그대로), 공통 층은 단계마다 한 겹 더
     const st = mc ? fxStage(grade, mc) : { stage: 0, sizeMul: 1, particleMul: 1, shakeMul: 1 };
     let use = mc ? applyMastery(sk, grade, mc) : sk;
-    if (st.stage > 0) use = { ...applyTierColors(use, st.stage, this.d.skills.tierColors, mc.tierColorKeys), colorFromWeapon: false };
+    if (st.stage > 0 || sk.fused) use = { ...applyTierColors(use, st.stage, this.d.skills.tierColors, mc.tierColorKeys), colorFromWeapon: false };
     const tc = tierColor(sk, st.stage, this.d.skills.tierColors);
     const color = (tc ? tc[1] : sk.colorFromWeapon && this.canSwing ? this.weaponDef.trailColor : sk.color || sk.trailColor || sk.ringColor || sk.glowColor || sk.boltColor || sk.shieldColor) || '#ffd75e';
     this.skillFx.prepare({ ...st, objBudget: (mc && mc.fxStages && mc.fxStages.objBudget) || 0, tint: tc ? tc[0] : null, color, t3: sk.t3Fx || null, t3Color: tc ? tc[1] : null });
     const scaled = this.fxScaled(use, st);
+    this.fuseCast = sk.fused ? { sk: use, seen: new Set(), art: 0, tails: 0, healed: false } : null;
     this.lastCastSk = scaled; // 시험용(tools/test/fxtiers.mjs)
     if (!run || !run(this, scaled)) {
       this.masteryCast = null;
@@ -1547,6 +1561,49 @@ export class MapScene extends Phaser.Scene {
   }
 
   // 무예 칸에 넣음(배울 때 빈칸이 있으면 자동으로)
+  // ---------- 무예 합성(docs/spec/fusion_design.md 1, 계산은 src/core/fusion.js) ----------
+  buildFused() {
+    return fusedDefs(this.d.fusions, this.d.skills.skills, this.d.fusion.skill, this.d.skills.mastery.rangeKeys);
+  }
+
+  // 보통 무예 + 지금 가진 합친 무예
+  ownSkills() {
+    return [...this.d.skills.skills, ...this.d.learned.filter((id) => this.d.fused[id]).map((id) => this.d.fused[id])];
+  }
+
+  fuseState() {
+    return { learned: this.learned, mastery: this.d.skillMastery, slots: this.skillSlots, fusions: this.d.fusions, inv: this.equip, byId: Object.fromEntries(this.skills.map((k) => [k.id, k])), mc: this.d.skills.mastery };
+  }
+
+  // 다른 무예에 들어가 사라진 무예면 그 이름
+  goneName(id) {
+    const r = goneInto(this.d.fusions, id);
+    return r ? r.name : '';
+  }
+
+  // 합성·버리기·이름 바꾸기 뒤: 정의를 다시 만들고 아이콘(두 재료를 반씩)을 그림
+  refreshFused() {
+    const icons = (this.d.fuseIcons = this.d.fuseIcons || {});
+    this.d.fused = this.buildFused();
+    for (const k of Object.values(this.d.fused)) if (icons[k.id]) k.image = icons[k.id];
+    this.d.passiveCache = null;
+    this.skills = this.ownSkills();
+    this.skillButtons.setSkills(this.skills);
+    const byId = { ...Object.fromEntries(this.d.skills.skills.map((k) => [k.id, k])), ...this.d.fused };
+    const todo = Object.values(this.d.fused).filter((k) => !k.image && !k.rec.odd);
+    if (!todo.length || this.d.fuseIconBusy) return;
+    this.d.fuseIconBusy = true;
+    (async () => {
+      for (const k of todo) icons[k.id] = k.image = await fuseIcon(byId[k.rec.main], byId[k.rec.sub], k.gen >= this.d.fusion.skill.maxGen);
+      this.d.fuseIconBusy = false;
+      const s = this.d.scene;
+      for (const id of Object.keys(icons)) if (s.d.fused[id]) s.d.fused[id].image = icons[id];
+      s.skillButtons.setSkills(s.skills);
+      s.refreshSkills();
+      if (this.d.skillPanel && this.d.skillPanel.open && !document.activeElement?.closest('.sk-rename')) this.d.skillPanel.render();
+    })();
+  }
+
   autoSlotSkill(id) {
     if (!this.isActiveSkill(id)) return;
     autoSlot(this.skillSlots, id);
@@ -1693,6 +1750,10 @@ export class MapScene extends Phaser.Scene {
       this.toast.show('포효에 몸이 굳었습니다', 1200);
     }
     if (result.killed) this.die();
+    // 합친 무예 덧효과 「반격」: 잠깐 동안 문 몬스터에게 되갚음
+    else if (this.fuseGuardMs > 0 && bite.monster && bite.monster.hp > 0) {
+      this.impactHit(bite.monster, this.dirTo(bite.monster), this.skillBase() * this.d.fusion.skill.effects.guard.mul, { kind: 'skill', echo: true });
+    }
   }
 
   // 쓰러짐: 화면이 어두워진 뒤 마을 시작 위치에서 체력 가득 차서 다시 시작 (임시)
@@ -1947,6 +2008,7 @@ export class MapScene extends Phaser.Scene {
     const p = this.cfg.player;
     // 공격: 쿨다운이 끝났고 버튼(스페이스)이 눌려 있으면 주먹
     this.attackCooldown = Math.max(0, this.attackCooldown - dt);
+    this.fuseGuardMs = Math.max(0, this.fuseGuardMs - dt);
     this.punchMs = Math.max(0, this.punchMs - dt);
     // 쿨다운 중에 톡 친 것은 버리지 않고 쿨다운이 끝나면 나감
     // 휘두르는 중에 누른 것도 버리지 않고 끝난 뒤 나감

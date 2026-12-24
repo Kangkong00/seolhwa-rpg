@@ -19,7 +19,7 @@ export class SkillButtons {
     this.visible = true;
     this.placeHandler = null; // 무예창 「칸에 넣기」 중: 칸을 누르면 그 칸에 넣음
     this.longMs = 550;
-    this.byId = Object.fromEntries(skills.map((s) => [s.id, s]));
+    this.setSkills(skills);
     this.slots = Array(SLOT_COUNT).fill(null);
     this.buttons = [];
     for (let i = 0; i < SLOT_COUNT; i++) {
@@ -82,6 +82,12 @@ export class SkillButtons {
       const n = pad ? Number(pad[1]) : Number(e.key);
       if (n >= 1 && n <= SLOT_COUNT && this.slots[n - 1]) onUse(this.slots[n - 1]);
     });
+  }
+
+  // 무예 정의(합친 무예가 생기거나 아이콘이 만들어지면 다시) — 칸 얼굴도 다시 그림
+  setSkills(skills) {
+    this.byId = Object.fromEntries(skills.map((s) => [s.id, s]));
+    for (const u of this.buttons || []) u.id = undefined;
   }
 
   setVisible(v) {

@@ -1,0 +1,215 @@
+{
+  "_설명": "무예 합성(docs/spec/fusion_design.md, 모두 임시값, 계산은 src/core/fusion.js). 무예마다 성질은 data/skills.json fuse(energy 기운·effect 덧효과)",
+  "skill": {
+    "minGrade": 5,
+    "maxGen": 3,
+    "maxOwned": 6,
+    "rateBase": 0.6,
+    "ratePerGrade": 0.02,
+    "rateMax": 0.9,
+    "greatChance": 0.05,
+    "greatMul": 1.1,
+    "coinMul": 2,
+    "carry": 0.1,
+    "nameMax": 6,
+    "keepFails": 30,
+    "_powerMix": "세기: atLeastMain = 둘의 평균과 주 무예 가운데 센 쪽 × powerMul, avg = 설계 처음 표(평균 × 1.1). cooldownMix: avg = 둘의 평균, max = 설계 처음 표(긴 쪽)",
+    "powerMix": "atLeastMain",
+    "cooldownMix": "avg",
+    "powerMul": 1.1,
+    "capOver": 0.2,
+    "ultimateAs": {
+      "power": 14,
+      "cooldownMs": 24000
+    },
+    "healBurstRadius": 60,
+    "artPerCast": 5,
+    "bossItems": [
+      "loot_ratking_coins",
+      "loot_serpent_scale",
+      "loot_dogking_fang",
+      "loot_raccoon_tail",
+      "loot_foxfire_bead",
+      "loot_boar_tusk",
+      "loot_bear_claw",
+      "loot_tiger_fang"
+    ],
+    "energies": {
+      "blade": {
+        "name": "칼",
+        "word": "예검",
+        "colors": [
+          "#fff4d6",
+          "#ffd75e"
+        ]
+      },
+      "wind": {
+        "name": "바람",
+        "word": "풍운",
+        "colors": [
+          "#e2fff2",
+          "#6fe3b8"
+        ]
+      },
+      "thunder": {
+        "name": "번개",
+        "word": "뇌전",
+        "colors": [
+          "#dbeaff",
+          "#6fa8ff"
+        ]
+      },
+      "earth": {
+        "name": "땅",
+        "word": "지축",
+        "colors": [
+          "#ffe0b0",
+          "#e08a3a"
+        ]
+      },
+      "star": {
+        "name": "별",
+        "word": "칠성",
+        "colors": [
+          "#fff1b8",
+          "#c79bff"
+        ]
+      },
+      "tiger": {
+        "name": "호랑이",
+        "word": "백호",
+        "colors": [
+          "#ffffff",
+          "#ffb070"
+        ]
+      },
+      "breath": {
+        "name": "숨",
+        "word": "청기",
+        "colors": [
+          "#dcf6ff",
+          "#7fd0ff"
+        ]
+      },
+      "qi": {
+        "name": "기",
+        "word": "기합",
+        "colors": [
+          "#ffe9b0",
+          "#ff9a5a"
+        ]
+      }
+    },
+    "effects": {
+      "push": {
+        "name": "밀치기",
+        "px": 12
+      },
+      "heal": {
+        "name": "회복",
+        "ratio": 0.03
+      },
+      "pull": {
+        "name": "끌기",
+        "px": 10
+      },
+      "crit": {
+        "name": "회심",
+        "chance": 0.15
+      },
+      "stun": {
+        "name": "멈칫",
+        "ms": 600
+      },
+      "pierce": {
+        "name": "꿰뚫음",
+        "range": 60,
+        "mul": 0.4
+      },
+      "guard": {
+        "name": "반격",
+        "ms": 3000,
+        "mul": 0.5
+      }
+    },
+    "adds": [
+      {
+        "id": "wide",
+        "name": "넓게",
+        "chance": 20
+      },
+      {
+        "id": "more",
+        "name": "한 번 더",
+        "chance": 15
+      },
+      {
+        "id": "tail",
+        "name": "번개 꼬리",
+        "chance": 10
+      },
+      {
+        "id": "drain",
+        "name": "피 흡수",
+        "chance": 10
+      },
+      {
+        "id": "quick",
+        "name": "빠른 손",
+        "chance": 15
+      },
+      {
+        "id": "crit",
+        "name": "급소",
+        "chance": 15
+      },
+      {
+        "id": "none",
+        "name": "없음",
+        "chance": 15
+      }
+    ],
+    "perk": {
+      "wide": 0.2,
+      "echo": 0.3,
+      "echoMs": 180,
+      "tail": 0.3,
+      "tailRange": 70,
+      "tailMax": 6,
+      "drain": 0.05,
+      "quick": 0.15,
+      "crit": 0.1
+    },
+    "_visions": "숨은 무예(docs/spec/secrets.md 2) — 게임 안에서 안내하지 않음",
+    "visions": [
+      {
+        "id": "seven_tiger",
+        "main": "tiger_flash",
+        "sub": "seven_star_dance",
+        "minGrade": 10,
+        "name": "칠성백호",
+        "effect": "crit",
+        "adds": [
+          "wide",
+          "tail"
+        ]
+      }
+    ],
+    "_odd": "실패 속 행운(secrets.md 7)",
+    "odd": {
+      "chance": 0.005,
+      "base": "roar",
+      "name": "엉덩방아",
+      "effect": "push",
+      "over": {
+        "icon": "倒",
+        "damageMul": 0.5,
+        "stunMs": 2600,
+        "radius": 90,
+        "cooldownMs": 12000,
+        "markText": "꽈당",
+        "desc": "왜 이런 것이 나왔는지 아무도 모른다. 둘레의 몬스터가 모두 엉덩방아를 찧는다."
+      }
+    }
+  }
+}

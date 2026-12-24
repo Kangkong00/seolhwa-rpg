@@ -130,6 +130,7 @@ export function fxStage(grade, cfg) {
 
 // 가지 색 [밝은 색, 진한 색](둘째·셋째 단계만, 첫째는 null — 지금 색 그대로)
 export function tierColor(skill, stage, tierColors) {
+  if (skill && skill.energyColors) return skill.energyColors; // 합친 무예: 늘 부의 기운 색(docs/spec/fusion_design.md 1-2)
   if (!skill || stage < 1 || !tierColors) return null;
   const row = tierColors[skill.branch];
   return row && row[stage] ? row[stage] : null;
