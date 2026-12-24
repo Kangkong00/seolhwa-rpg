@@ -2,7 +2,8 @@
 // 쓰는 법: node tools/test/craft.mjs
 import { readFileSync } from 'node:fs';
 import { createEquipment, addItem, countItem } from '../../src/core/equipment.js';
-import { craft, maxCraft } from '../../src/core/craft.js';
+import { craft, maxCraft, tryMix } from '../../src/core/craft.js';
+import { killRewards, bagLuck } from '../../src/core/loot.js';
 import { shopBuysItem } from '../../src/core/shop.js';
 import { createUseState, tickUse, canUse, applyUse, withEffects, onDeath } from '../../src/core/consumables.js';
 
@@ -25,6 +26,21 @@ for (const r of crafts) {
   const c = craft(s, defs, r, 1);
   const left = Object.entries(r.items).every(([id, n]) => countItem(s, id) === n - 1);
   ok(`${defs[r.gives].name} ×${r.n}`, one === 1 && !no.ok && intact && c.ok && countItem(s, r.gives) === r.n && left && s.coins === 100 - (r.coins || 0), no.reason);
+}
+// 숨은 조합
+const { mixes } = read('recipes');
+ok('숨은 조합 3: 숨은 물건, 만들 사람에 「섞어 보기」', mixes.length === 3 && mixes.every((m) => defs[m.gives].secret && Object.keys(m.items).every((id) => defs[id]) && npcs.find((n) => n.id === m.npc).menu.includes('mix')));
+{
+  const s = createEquipment(defs, start);
+  addItem(s, defs, 'med_sansam', 1);
+  addItem(s, defs, 'loot_honey', 1);
+  const T = (n, a, b) => tryMix(s, mixes, n, a, b);
+  const sh = T('yakbang', 'loot_honey', 'med_sansam');
+  ok('섞기: 순서 상관없음·모자람 알림·다른 사람·엉뚱한 것은 안 됨', sh.hit.id === 'gyeongok' && sh.short && !T('peddler', 'loot_honey', 'med_sansam').hit && !T('yakbang', 'loot_honey', 'loot_rice').hit && !T('yakbang', 'loot_honey', 'loot_honey').hit);
+  addItem(s, defs, 'item_fox_orb', 2);
+  const fox = { drops: [{ item: 'med_sansam', chance: 0.4 }, { item: 'loot_fox_fur', chance: 0.4 }] };
+  const got = (map) => killRewards(fox, null, () => 0.6, bagLuck(s.bag, defs, map)).entries.map((e) => e.item).join();
+  ok('여우구슬 방울: 여우굴에서만 산삼 ×2(여러 개여도 한 번)', got('dungeon_fox_1') === 'med_sansam' && got('dungeon_bear_1') === '');
 }
 // 되팔이: 결과를 사 주는 가게가 있으면 그 값이 재료 값보다 비싸면 안 됨
 const resale = crafts.filter((r) => npcs.some((n) => shopBuysItem(n.shop, r.gives, defs[r.gives])) && (defs[r.gives].sellPrice || 0) * r.n > (r.coins || 0) + Object.entries(r.items).reduce((a, [id, n]) => a + (defs[id].sellPrice || 0) * n, 0));

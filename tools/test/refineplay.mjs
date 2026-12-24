@@ -41,7 +41,7 @@ ok('갖바치: 운혜 +2까지(가죽 6장), 다음은 모자라 꺼짐', r1.inc
 await visit('clothshop');
 await btn('가죽 토시').click();
 const st = await page.evaluate(() => ({ sp: window.__s.stats().speedMul, df: window.__s.stats().defense, c: window.__s.equip.coins, p: JSON.stringify(window.__s.equip.plus) }));
-ok('걸음 +18% → +19.8%, 토시 +1, 엽전 500+1000+25', Math.abs(st.sp - v0 - 0.018) < 1e-9 && st.c === 9000 - 1525 && st.p === '{"feet":2,"arms":1}', JSON.stringify(st));
+ok('걸음 +18% → +23.4%, 토시 +1, 엽전 500+1000+25', Math.abs(st.sp - v0 - 0.054) < 1e-9 && st.c === 9000 - 1525 && st.p === '{"feet":2,"arms":1}', JSON.stringify(st));
 await btn('닫기').first().click();
 await page.evaluate(() => window.__s.setBagOpen(true));
 await page.waitForTimeout(300);
@@ -49,7 +49,7 @@ await page.locator('[data-slot="feet"]').first().click();
 const info = await page.evaluate(() => document.querySelector('.ii-box').innerText.replace(/\n/g, ' '));
 const names = await page.evaluate(() => document.querySelector('[data-slot="feet"]').innerText);
 if (OUT) await page.screenshot({ path: `${OUT}/refine_info.png` });
-ok('장비창 "운혜 +2"·정보창', names.includes('운혜 +2') && info.includes('다듬기 +2') && info.includes('걸음 +19.8%'), info.slice(0, 60));
+ok('장비창 "운혜 +2"·정보창', names.includes('운혜 +2') && info.includes('다듬기 +2') && info.includes('걸음 +23.4%'), info.slice(0, 60));
 await page.evaluate(() => { const s = window.__s; s.itemInfo.hide(); s.takeOff('feet'); s.dropFromBag('shoes_unhye', 1); s.setBagOpen(false); const d = s.ground.list.at(-1); d.held = false; d.x = s.pos.x; d.y = s.pos.y; });
 await page.waitForFunction(() => window.__s.equip.bag.some((e) => e.id === 'shoes_unhye'), null, { timeout: 15000 });
 await page.evaluate(() => { const s = window.__s; s.equipFromBagIndex(s.equip.bag.findIndex((e) => e.id === 'shoes_unhye')); s.save(); });

@@ -9,12 +9,12 @@ import { canPaint, applyPaint, clearPaint } from '../core/paint.js';
 import { canRefine, refine, refinedStats } from '../core/refine.js';
 import { plusName } from '../ui/equipmentPanel.js';
 import { num1, pct1 } from '../ui/format.js';
-import { maxCraft, craft } from '../core/craft.js';
+import { maxCraft, craft, tryMix } from '../core/craft.js';
 import { itemIcon, charIcon, paintIcon } from '../ui/itemIcon.js';
 import { josa } from '../ui/josa.js';
 import { openItemInfo, useText } from './itemInfoView.js';
 
-const MENU_LABEL = { buy: '사기', sell: '팔기', learn: '무예 배우기', paint: '꾸미기', craft: '만들기', refine: '다듬기', talk: '대화' };
+const MENU_LABEL = { buy: '사기', sell: '팔기', learn: '무예 배우기', paint: '꾸미기', craft: '만들기', refine: '다듬기', mix: '섞어 보기', talk: '대화' };
 
 export class NpcMenu {
   constructor(scene) {
@@ -233,6 +233,52 @@ export class NpcMenu {
       actions: [{ label: '돌아가기', onClick: () => this.craft() }],
       onClose: () => this.close(),
     });
+  }
+
+  // ---------- 섞어 보기: 숨은 조합(docs/spec/secrets.md) — 가진 것 가운데 둘을 고름. 틀리면 그대로 돌려줌 ----------
+  mix(message = '', first = null) {
+    const { itemDefs, equip } = this.s;
+    const found = this.s.d.recipes.mixes.filter((m) => m.npc === this.npc.id && this.s.d.secretsFound.includes(m.key));
+    const ids = [...new Set(equip.bag.map((e) => e.id))].filter((id) => !itemDefs[id].slot && id !== first && id !== 'item_return_charm');
+    const known = first ? [] : found.map((m) => ({
+      icon: itemIcon(itemDefs[m.gives]),
+      label: itemDefs[m.gives].name,
+      sub: this.needText(m),
+      right: '찾음',
+      disabled: maxCraft(equip, m) < 1,
+      onClick: () => this.mixMake(m),
+    }));
+    this.panel.render({
+      title: `${this.npc.name} · 섞어 보기`,
+      text: message || (first ? `${itemDefs[first].name}에 무엇을 섞을까요?` : '무엇과 무엇을 섞어 볼까요? 안 맞으면 그대로 돌려드립니다.'),
+      list: [...known, ...ids.map((id) => ({
+        icon: itemIcon(itemDefs[id]),
+        label: `${itemDefs[id].name} ×${countItem(equip, id)}`,
+        onClick: () => (first ? this.mixTry(first, id) : this.mix('', id)),
+      }))],
+      empty: '섞어 볼 것이 가방에 없습니다',
+      actions: first ? [{ label: '다시 고르기', onClick: () => this.mix() }] : this.back(),
+      onClose: () => this.close(),
+    });
+  }
+
+  mixTry(a, b) {
+    const { hit, short } = tryMix(this.s.equip, this.s.d.recipes.mixes, this.npc.id, a, b);
+    const names = [a, b].map((id) => this.s.itemDefs[id].name).join(' + ');
+    if (!hit) return this.mix(`${names}… 아무 일도 일어나지 않았습니다. 그대로 돌려드립니다.`);
+    if (short) return this.mix(`${names}… 무언가 될 듯합니다! 그런데 양이 모자랍니다.`);
+    return this.mixMake(hit);
+  }
+
+  mixMake(m) {
+    const r = craft(this.s.equip, this.s.itemDefs, m, 1);
+    if (!r.ok) return this.mix(r.reason);
+    const fresh = !this.s.d.secretsFound.includes(m.key);
+    if (fresh) this.s.d.secretsFound.push(m.key);
+    this.s.sfx.play(fresh ? 'levelUp' : 'learn');
+    this.changed();
+    const def = this.s.itemDefs[m.gives];
+    return this.mix(`${fresh ? '처음 보는 것이 나왔습니다! ' : ''}${josa(def.name, '을', '를')} 얻었습니다. ${def.desc}`);
   }
 
   // ---------- 다듬기: 낀 신발(갖바치)·토시(포목점)를 +1~+3(docs/spec/feedback_1104.md 3-3) ----------

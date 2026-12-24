@@ -9,7 +9,7 @@ import { loadOutfitImages, buildOutfitFrames, loadImage, downscale, loadHeadImag
 import { createEquipment, equipFromBag, unequip, canUnequip, useFromBag, addItem, countItem, removeItem } from '../core/equipment.js';
 import { createProgress, addExp, expToNext, maxHpFor, damageBonus, setLevel } from '../core/progress.js';
 import { totalStats, damageTaken, levelOk, passiveSum } from '../core/stats.js';
-import { killRewards, GroundDrops } from '../core/loot.js';
+import { killRewards, bagLuck, GroundDrops } from '../core/loot.js';
 import { Cooldowns, normalizeSlots, autoSlot } from '../core/skills.js';
 import { gradeOf, applyMastery, masteryBonus, cooldownMulWith, countsForMastery, addMasteryUse, normalizeMastery, hasMastery, masteryName, nameRank, fxStage, applyTierColors, tierColor } from '../core/mastery.js';
 import { SKILL_KINDS, chainMods, pullMonsters } from './skillKinds.js';
@@ -161,6 +161,7 @@ export class MapScene extends Phaser.Scene {
     // 쓰는 물건: 기다림 묶음·술(맵을 옮겨도 이어짐 — this.d, 저장은 안 함), 산삼 먹은 횟수·찾은 비밀(저장)
     if (!this.d.useState) this.d.useState = createUseState();
     if (this.d.sansamEaten === undefined) this.d.sansamEaten = Math.max(0, Math.floor((save && save.sansamEaten) || 0));
+    if (!this.d.grown) this.d.grown = { ...((save && save.grown) || {}) }; // 산삼 말고 영구 최대 체력을 올리는 것(경옥고): { 물건 id: 먹은 횟수 }
     if (!this.d.secretsFound) this.d.secretsFound = Array.isArray(save && save.secretsFound) ? [...save.secretsFound] : [];
     if (!this.d.cooldowns) this.d.cooldowns = new Cooldowns();
     // 무예 칸 4개(무예창에서 고름, 저장됨). 저장이 없으면 배운 순서대로
@@ -457,6 +458,11 @@ export class MapScene extends Phaser.Scene {
     if (def && def.use) this.eatItem(bagIndex, def);
   }
 
+  // 영구로 크는 것을 먹은 횟수
+  eatenCount(id) {
+    return id === 'med_sansam' ? this.d.sansamEaten : this.d.grown[id] || 0;
+  }
+
   // 먹을 것·술(docs/spec/items_fix_1022.md): 레벨·기다림 묶음·체력 가득은 규칙(core/consumables canUse)이 막음.
   // 회복(고정·최대 체력 %·전부)은 healPlayer(팔찌 회복 배율 곱함), 술은 한 번에 하나(새 술로 바뀜), 산삼은 최대 체력 영구 +.
   // 귀환 부적: 1초 동안 빛난 뒤 마을 성황당 앞으로(startRecall)
@@ -467,16 +473,17 @@ export class MapScene extends Phaser.Scene {
       return;
     }
     const us = this.d.useState;
-    const c = canUse(us, def, { level: this.progress.level, hp: this.player.hp, maxHp: this.player.maxHp, sansamEaten: this.d.sansamEaten });
+    const c = canUse(us, def, { level: this.progress.level, hp: this.player.hp, maxHp: this.player.maxHp, eaten: this.eatenCount(def.id) });
     if (!c.ok) {
       this.renderBag(`${def.name}: ${c.reason}`);
       return;
     }
     useFromBag(this.equip, this.itemDefs, bagIndex);
-    const r = applyUse(us, def, { maxHp: this.player.maxHp, sansamEaten: this.d.sansamEaten });
+    const r = applyUse(us, def, { maxHp: this.player.maxHp, eaten: this.eatenCount(def.id) });
     const msg = [];
     if (r.maxHpAdd) {
-      this.d.sansamEaten += 1;
+      if (def.id === 'med_sansam') this.d.sansamEaten += 1;
+      else this.d.grown[def.id] = this.eatenCount(def.id) + 1;
       if (def.secret && !this.d.secretsFound.includes(def.secretKey || def.id)) this.d.secretsFound.push(def.secretKey || def.id);
       this.player.maxHp = this.maxHpNow();
       msg.push(`최대 체력 +${r.maxHpAdd}`);
@@ -706,6 +713,7 @@ export class MapScene extends Phaser.Scene {
       skillsEverLearned: (this.d.everLearned = [...new Set([...this.d.everLearned, ...this.learned])]),
       quests: { ...this.quests },
       sansamEaten: this.d.sansamEaten,
+      grown: { ...this.d.grown },
       secretsFound: [...this.d.secretsFound],
     });
   }
@@ -1202,8 +1210,9 @@ export class MapScene extends Phaser.Scene {
 
   // 영구 최대 체력(산삼: 먹은 횟수 × maxHpAdd, docs/spec/items_fix_1022.md)
   permanentHp(defs = this.itemDefs) {
-    const sansam = defs && Object.values(defs).find((d) => d.use && d.use.maxHpAdd);
-    return (this.d.sansamEaten || 0) * ((sansam && sansam.use.maxHpAdd) || 0);
+    const sansam = defs && defs.med_sansam;
+    const grown = Object.entries(this.d.grown || {}).reduce((a, [id, n]) => a + n * ((defs && defs[id] && defs[id].use && defs[id].use.maxHpAdd) || 0), 0);
+    return (this.d.sansamEaten || 0) * ((sansam && sansam.use.maxHpAdd) || 0) + grown;
   }
 
   // 레벨 데미지 보너스(레벨마다 +damagePerLevel, 정수 부분만)
@@ -1231,7 +1240,7 @@ export class MapScene extends Phaser.Scene {
         this.toast.show(`${label.endsWith('로') ? label : josa(label, '으로', '로')} 가는 길이 열렸습니다`, 3000);
       }
     });
-    const { exp, entries } = killRewards(def, this.cfg.testBoost);
+    const { exp, entries } = killRewards(def, this.cfg.testBoost, Math.random, bagLuck(this.equip.bag, this.itemDefs, this.d.mapId));
     if (exp) this.gainExp(exp, { x: target.x, y: target.y - def.height - 2 });
     for (const d of this.ground.spawn(target.x, target.y, entries, this.map.grid)) {
       const key = `drop:${d.coins ? 'coins' : d.item}`;

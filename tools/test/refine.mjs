@@ -28,7 +28,7 @@ for (let i = 0; i < 4; i++) { refine(s, defs, 'feet', cfg); speeds.push(refinedS
 ok('+3에서 멈춤, 가죽 2+4+6·엽전 25+50+75', s.plus.feet === 3 && countItem(s, 'loot_snake_skin') === 1 && s.coins === 100000 - 150, speeds.join(' → '));
 const st = (e) => totalStats(e.equipped, defs, {}, 10, 20, levels, null, false, 1, { plus: e.plus, cfg });
 s.plus.arms = 2;
-ok('능력치: 걸음 0.08 ×1.15, 방어력 10 ×1.1만 오름', near(st(s).speedMul, 1.092) && near(st(s).defense, st({ ...s, plus: {} }).defense + 1));
+ok('능력치: 걸음 0.08 ×1.45, 방어력 10 ×1.3만 오름', near(st(s).speedMul, 1.116) && near(st(s).defense, st({ ...s, plus: {} }).defense + 3));
 ok('저장 → 불러오기', reload(s).plus.feet === 3 && reload(s).plus.arms === 2);
 addItem(s, defs, 'shoes_leather', 1);
 equipFromBag(s, defs, s.bag.findIndex((e) => e.id === 'shoes_leather'));

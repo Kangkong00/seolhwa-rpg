@@ -39,7 +39,7 @@ for (const slot of [...new Set(items.filter((d) => d.slot).map((d) => d.slot))])
 // ③ 기다림 묶음: 주먹밥(food 3초) 뒤 주먹밥은 막히고 탕약(med)은 됨, 3초 지나면 다시 됨
 {
   const us = createUseState();
-  const ctx = { level: 40, hp: 100, maxHp: 1000, sansamEaten: 0 };
+  const ctx = { level: 40, hp: 100, maxHp: 1000, eaten: 0 };
   const a = canUse(us, defs.food_riceball, ctx).ok;
   applyUse(us, defs.food_riceball, ctx);
   const b = canUse(us, defs.food_riceball, ctx).ok;
@@ -76,9 +76,9 @@ for (const slot of [...new Set(items.filter((d) => d.slot).map((d) => d.slot))])
   let added = 0;
   for (let i = 0; i < 12; i++) {
     us.groups = {};
-    const c = canUse(us, defs.med_sansam, { level: 1, hp: 1000, maxHp: 1000, sansamEaten: eaten });
+    const c = canUse(us, defs.med_sansam, { level: 1, hp: 1000, maxHp: 1000, eaten });
     if (!c.ok) continue;
-    const r = applyUse(us, defs.med_sansam, { maxHp: 1000, sansamEaten: eaten });
+    const r = applyUse(us, defs.med_sansam, { maxHp: 1000, eaten });
     if (r.maxHpAdd) { eaten++; added += r.maxHpAdd; }
   }
   ok('산삼 10번 상한', eaten === 10 && added === 400, `먹은 횟수 ${eaten}, 최대 체력 +${added}`);

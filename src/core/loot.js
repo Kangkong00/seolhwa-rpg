@@ -29,10 +29,21 @@ export function boostChance(chance, boost) {
 
 // 몬스터를 쓰러뜨렸을 때 받는 것을 정하는 한 곳(쥐왕 포함). 반환: { exp, entries: rollDrops 꼴 }
 // 전리품 확률만 dropChance를 곱하고, 엽전은 나올 확률은 그대로·금액에 coins를 곱함
-export function killRewards(def, boost, rand = Math.random) {
-  const drops = (def.drops || []).map((d) => ({ ...d, chance: boostChance(d.chance, boost) }));
+// luck: { 물건 id: 확률 배율 } — 여우구슬 방울 등 가방에 지닌 물건(bagLuck)
+export function killRewards(def, boost, rand = Math.random, luck = null) {
+  const drops = (def.drops || []).map((d) => ({ ...d, chance: Math.min(1, boostChance(d.chance, boost) * ((luck && luck[d.item]) || 1)) }));
   const entries = rollDrops({ ...def, drops }, rand).map((e) => (e.coins ? { coins: boostAmount(e.coins, boost, 'coins') } : e));
   return { exp: boostAmount(def.exp || 0, boost, 'exp'), entries };
+}
+
+// 가방에 지닌 것만으로 이 맵에서 어떤 물건이 더 잘 나오는지(def.luck)
+export function bagLuck(bag, itemDefs, mapId) {
+  const out = {};
+  for (const e of bag) {
+    const l = itemDefs[e.id] && itemDefs[e.id].luck;
+    if (l && l.maps.includes(mapId)) out[l.item] = l.mul;
+  }
+  return out;
 }
 
 // 바닥에 떨어진 물건들. cfg = data/economy.json groundDrops

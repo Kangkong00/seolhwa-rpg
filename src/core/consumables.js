@@ -1,4 +1,4 @@
-// 쓰는 물건 규칙(docs/spec/items_fix_1022.md): 기다림 묶음(cooldownGroup)·술 버프(drink)·먹은 덤(effects, 보혈탕·산적)·영구 최대 체력(산삼). 화면 코드를 참조하지 않음.
+// 쓰는 물건 규칙(docs/spec/items_fix_1022.md): 기다림 묶음(cooldownGroup)·술 버프(drink)·먹은 덤(effects, 보혈탕·산적)·영구 최대 체력(산삼·경옥고). 화면 코드를 참조하지 않음.
 // 상태 us = { groups: { 묶음: 남은 ms }, drink: { id, attackMul, left } | null, effects: { 물건 id: { id, damageCut, speed, left } } }
 // 화면 쪽은 읽기만(남은 초·술 아이콘), 시간은 tickUse로 흐름.
 
@@ -27,7 +27,7 @@ export function groupLeft(us, group) {
   return (group && us.groups[group]) || 0;
 }
 
-// 지금 쓸 수 있는지. ctx: { level, hp, maxHp, sansamEaten }. 반환 { ok, reason }
+// 지금 쓸 수 있는지. ctx: { level, hp, maxHp, eaten(이 물건을 먹은 횟수) }. 반환 { ok, reason }
 export function canUse(us, def, ctx) {
   const u = def && def.use;
   if (!u) return { ok: false, reason: '쓸 수 없는 물건' };
@@ -35,12 +35,12 @@ export function canUse(us, def, ctx) {
   const left = groupLeft(us, u.cooldownGroup);
   if (left > 0) return { ok: false, reason: `${Math.ceil(left / 1000)}초 뒤에 쓸 수 있습니다` };
   const heals = u.heal || u.healRatio || u.healFull;
-  const grows = u.maxHpAdd && (ctx.sansamEaten || 0) < (u.maxHpAddLimit || Infinity);
+  const grows = u.maxHpAdd && (ctx.eaten || 0) < (u.maxHpAddLimit || Infinity);
   if (heals && !u.buff && !u.effect && !grows && ctx.hp >= ctx.maxHp) return { ok: false, reason: '체력이 가득합니다' };
   return { ok: true, reason: '' };
 }
 
-// 쓰기(canUse가 ok일 때). ctx: { maxHp, healMul, sansamEaten }.
+// 쓰기(canUse가 ok일 때). ctx: { maxHp, healMul, eaten }.
 // 반환 { heal(채울 양, 이미 healMul 곱함 — healFull이면 Infinity), maxHpAdd(이번에 늘릴 최대 체력), buff(새 술이면 그 상태), effect(먹은 덤이면 그 상태) }
 export function applyUse(us, def, ctx) {
   const u = def.use;
@@ -48,7 +48,7 @@ export function applyUse(us, def, ctx) {
   if (u.healFull) out.heal = Infinity;
   else if (u.healRatio) out.heal = Math.max(1, Math.round(ctx.maxHp * u.healRatio * (ctx.healMul || 1)));
   else if (u.heal) out.heal = Math.max(1, Math.round(u.heal * (ctx.healMul || 1)));
-  if (u.maxHpAdd && (ctx.sansamEaten || 0) < (u.maxHpAddLimit || Infinity)) out.maxHpAdd = u.maxHpAdd;
+  if (u.maxHpAdd && (ctx.eaten || 0) < (u.maxHpAddLimit || Infinity)) out.maxHpAdd = u.maxHpAdd;
   // 술: 한 번에 하나만, 새 술을 마시면 새 술로(남은 시간도 새로)
   if (u.buff) {
     us.drink = { id: def.id, attackMul: u.buff.attackMul || 0, left: u.buff.ms };

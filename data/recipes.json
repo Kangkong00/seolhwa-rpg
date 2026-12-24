@@ -17,9 +17,15 @@
     {"id": "takju", "npc": "jumo", "gives": "drink_takju", "n": 1, "items": {"loot_rice": 6}, "coins": 0},
     {"id": "sanjeok", "npc": "jumo", "gives": "food_sanjeok", "n": 1, "items": {"loot_boar_meat": 2, "loot_honey": 1}, "coins": 0}
   ],
+  "_mixes": "숨은 조합(3-4, docs/spec/secrets.md): 마을 사람 「섞어 보기」에서 두 가지를 골라 맞히면 만들어짐(틀리면 재료를 돌려줌). 찾기 전에는 어디에도 안 보이고, 찾은 뒤에는 그 사람 「섞어 보기」 목록에 나옴. key = 찾은 비밀 이름(secretsFound)",
+  "mixes": [
+    {"id": "gyeongok", "key": "mix_gyeongok", "npc": "yakbang", "gives": "med_gyeongok", "n": 1, "items": {"med_sansam": 1, "loot_honey": 2}, "coins": 0},
+    {"id": "fox_orb", "key": "mix_fox_orb", "npc": "peddler", "gives": "item_fox_orb", "n": 1, "items": {"loot_foxfire_bead": 1, "loot_fox_bell": 1}, "coins": 0},
+    {"id": "tiger_mask", "key": "mix_tiger_mask", "npc": "clothshop", "gives": "item_tiger_mask", "n": 1, "items": {"loot_fox_fur": 1, "loot_tiger_hide": 1}, "coins": 0}
+  ],
   "_refine": "신발·토시 다듬기(3-3): 낀 것을 +1~+max. perPlus = 단계마다 그 장비의 방어력·걸음에 더하는 비율, npcs = 다듬어 주는 사람과 칸, hides = 장비 레벨 구간마다 드는 가죽, count = 단계(+1·+2·+3)마다 드는 장 수, coinRate = 단계마다 드는 엽전(가게 값 × 비율, 가게에 없는 처음 장비는 baseCoins 기준)",
   "refine": {
-    "max": 3, "perPlus": 0.05, "npcs": {"gatbachi": "feet", "clothshop": "arms"},
+    "max": 3, "perPlus": 0.15, "npcs": {"gatbachi": "feet", "clothshop": "arms"},
     "count": [2, 4, 6], "coinRate": [0.1, 0.2, 0.3], "baseCoins": 100,
     "hides": [{"level": 1, "item": "loot_rat_hide"}, {"level": 15, "item": "loot_snake_skin"}, {"level": 20, "item": "loot_dog_hide"}, {"level": 25, "item": "loot_raccoon_fur"}, {"level": 30, "item": "loot_fox_fur"}, {"level": 33, "item": "loot_boar_hide"}, {"level": 36, "item": "loot_bear_hide"}]
   }
