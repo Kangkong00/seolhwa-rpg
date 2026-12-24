@@ -1,0 +1,84 @@
+// 무기 새김 규칙 시험(docs/spec/fusion_design.md 2): 확률·값·실패·같은 씨앗·두 칸·새김이 칼을 따라감·저장 → 불러오기·모든 짝의 상한
+import { readFileSync } from 'node:fs';
+import { naturesOf, engraveRate, canEngrave, rollEngrave, engrave, engravedWeapon, engravedName, runeText, weaponEnergies, normalizeRunes } from '../../src/core/engrave.js';
+import { createEquipment, addItem, removeItem, equipFromBag, unequip, countItem } from '../../src/core/equipment.js';
+import { totalStats } from '../../src/core/stats.js';
+import { applyPaint, paintedWeapon } from '../../src/core/paint.js';
+
+const read = (f) => JSON.parse(readFileSync(new URL(`../../data/${f}.json`, import.meta.url)));
+const cfg = read('fusion').weapon;
+const items = read('items');
+const rec = read('recipes');
+const hides = rec.refine.hides;
+const eco = read('economy');
+const defs = Object.fromEntries(items.items.map((i) => [i.id, i]));
+const list = read('weapons').weapons;
+const W = Object.fromEntries(list.map((w) => [w.id, w]));
+const rows = [];
+let bad = 0;
+const ok = (name, cond, detail = '') => { rows.push(`| ${name} | ${cond ? '좋음' : '문제'} | ${detail} |`); if (!cond) bad++; };
+const nat = list.flatMap((w) => naturesOf(w, cfg));
+ok('칼 20자루 기운·성질 이름 모두 있음', list.every((w) => cfg.energies[w.id]) && nat.every((n) => (n.kind === 'energy' ? cfg.energyWords : cfg.words)[n.v]));
+ok('성공 확률 70% − 구간 차 5%, 최소 40%', engraveRate(W.sain, W.seven_star, cfg) === 0.7 && Math.abs(engraveRate(W.sain, W.black_bear, cfg) - 0.65) < 1e-9 && engraveRate(W.sain, W.wood_pine, cfg) === 0.4);
+const mk = (main = 'sain') => {
+  const s = createEquipment(defs, items.start);
+  s.bag = [];
+  s.equipped.weapon = main;
+  s.coins = 1e6;
+  for (const h of hides) addItem(s, defs, h.item, 50);
+  for (const id of ['fox_fire', 'white_lotus', 'seven_star']) addItem(s, defs, id, 1);
+  return s;
+};
+const at = (s, id) => s.bag.findIndex((e) => e.id === id);
+const seedOf = (rate, sub, f) => { for (let i = 1; i < 1e5; i++) if (f(rollEngrave(i, rate, W[sub], cfg))) return i; return 0; };
+const s = mk();
+const c = canEngrave(s, defs, W, at(s, 'fox_fire'), cfg, hides);
+const s1 = seedOf(c.rate, 'fox_fire', (r) => r.ok && !r.great && r.rune.v === 'foxfire' && r.rune.adds[0]?.id === 'atk');
+const coins = s.coins;
+const r1 = engrave(s, defs, W, at(s, 'fox_fire'), cfg, hides, s1);
+ok('성공: 부 칼·값 사라지고 한 칸 새김', r1.success && s.weaponRunes.length === 1 && at(s, 'fox_fire') < 0 && coins - s.coins === c.price.coins && Object.entries(c.price.items).every(([id, n]) => countItem(s, id) === 50 - n), `값 ${c.price.coins}푼, ${runeText(s.weaponRunes[0], cfg)}`);
+ok('이름·같은 씨앗 같은 결과', engravedName('사인검', s.weaponRunes, cfg) === '여우불 깃든 사인검' && JSON.stringify(rollEngrave(s1, c.rate, W.fox_fire, cfg).rune) === JSON.stringify(s.weaponRunes[0]));
+const w1 = engravedWeapon(W.sain, s.weaponRunes, W, cfg);
+const st = totalStats(s.equipped, defs, { ...W, sain: w1 }, 10, 38, eco.levels);
+const st0 = totalStats(s.equipped, defs, W, 10, 38, eco.levels);
+ok('공격력이 능력치에도', w1.damage > 500 && st.attack - st0.attack === w1.damage - 500 && w1.fx.runeHits[0] === 'foxfire' && w1.fx.hitFx === 'tigerClaw' && w1.trailColor !== W.sain.trailColor, `500 → ${w1.damage}`);
+const r2 = engrave(s, defs, W, at(s, 'white_lotus'), cfg, hides, seedOf(0.55, 'white_lotus', (r) => r.ok && r.rune.kind === 'energy'));
+ok('둘째 칸·기운 새김', r2.success && s.weaponRunes.length === 2 && weaponEnergies('sain', s.weaponRunes, cfg).join() === 'tiger,breath');
+const r3 = engrave(s, defs, W, at(s, 'seven_star'), cfg, hides, seedOf(0.7, 'seven_star', (r) => r.ok && r.great), 1);
+ok('두 칸이 차면 고른 칸을 바꿈', r3.great && s.weaponRunes.length === 2 && s.weaponRunes[0].from === 'fox_fire' && s.weaponRunes[1].from === 'seven_star');
+const keep = JSON.stringify(s.weaponRunes);
+addItem(s, defs, 'white_lotus', 1);
+const f = engrave(s, defs, W, at(s, 'white_lotus'), cfg, hides, seedOf(0.55, 'white_lotus', (r) => !r.ok));
+ok('실패: 부 칼만 사라지고 내 칼 그대로', f.ok && !f.success && JSON.stringify(s.weaponRunes) === keep && at(s, 'white_lotus') < 0);
+// 칼을 따라감
+applyPaint(s, defs, rec.paints[0]);
+addItem(s, defs, 'fox_fire', 1);
+addItem(s, defs, 'sain', 1);
+equipFromBag(s, defs, at(s, 'fox_fire'));
+ok('다른 칼을 끼면 새김은 앞 칼에', s.weaponRunes.length === 0 && s.bag.filter((e) => e.id === 'sain' && e.runes).length === 1);
+removeItem(s, 'sain', 1);
+const load = createEquipment(defs, items.start, JSON.parse(JSON.stringify(s)));
+ok('안 새긴 것부터 팔림·저장 뒤에도', JSON.stringify(load.bag.find((e) => e.id === 'sain').runes) === keep);
+const out = [];
+removeItem(load, 'sain', 1, out);
+addItem(load, defs, 'sain', 1, out);
+equipFromBag(load, defs, at(load, 'sain'));
+const l2 = createEquipment(defs, items.start, JSON.parse(JSON.stringify(load)));
+ok('버렸다 줍고 끼고 다시 열어도', JSON.stringify(l2.weaponRunes) === keep);
+unequip(l2, 'weapon');
+ok('벗으면 가방으로, 맨손·같은 칼은 못 새김', l2.weaponRunes.length === 0 && canEngrave(l2, defs, W, 0, cfg, hides).ok === false && canEngrave({ ...mk('fox_fire') }, defs, W, at(mk('fox_fire'), 'fox_fire'), cfg, hides).reasons[0] === '같은 칼은 안 됨');
+ok('망가진 저장은 버림', normalizeRunes([null, { kind: 'x' }, { kind: 'hit', v: 'crack', adds: [{ id: 'atk', v: NaN }] }]).length === 1 && normalizeRunes('a').length === 0);
+// 상한
+let worst = 0;
+let nan = 0;
+for (const a of list) for (const b of list) for (let i = 1; i < 40; i++) {
+  const x = rollEngrave(i, 1, b, cfg).rune;
+  const w = engravedWeapon(a, [x, rollEngrave(i + 99, 1, b, cfg).rune], W, cfg);
+  worst = Math.max(worst, w.damage / a.damage);
+  if (![w.damage, w.swingMs, w.reach, w.critChance].every(Number.isFinite) || !/^#[0-9a-f]{6}$/.test(w.trailColor) || !(w.swingMs > 0)) nan++;
+}
+const p = paintedWeapon(w1, rec.paints[0]);
+ok('모든 짝: 공격력 +20%까지, 물감과 함께', worst <= 1.21 && nan === 0 && p.damage === w1.damage && p.trailColor === rec.paints[0].color && p.fx.runeHits.length === 1, `최대 ×${worst.toFixed(2)}`);
+console.log(`| 시험 | 결과 | 자세히 |\n|---|---|---|\n${rows.join('\n')}`);
+console.log(bad ? `문제 ${bad}개` : '문제 없음');
+process.exitCode = bad ? 1 : 0;

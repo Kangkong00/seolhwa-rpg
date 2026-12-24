@@ -78,7 +78,7 @@ export class EquipmentPanel {
           b.title = `${s.name}: 레벨 ${s.level}부터`;
           return b;
         }
-        const b = this.cell(def, def ? plusName(def, state.plus[s.id]) : s.name, { slot: s.id });
+        const b = this.cell(def, def ? `${plusName(def, state.plus[s.id])}${s.id === 'weapon' && state.weaponRunes && state.weaponRunes.length ? ` ◆${state.weaponRunes.length}` : ''}` : s.name, { slot: s.id });
         b.title = def ? `${s.name}: ${def.name}` : `${s.name}: 비어 있음`;
         if (def && !this.canUnequip(s.id)) b.classList.add('locked');
         return b;
@@ -91,7 +91,7 @@ export class EquipmentPanel {
       this.bagGrid.replaceChildren(p);
     } else {
       this.bagGrid.replaceChildren(...state.bag.map((e, i) => {
-        const b = this.cell(this.itemDefs[e.id], plusName(this.itemDefs[e.id], e.plus), { index: String(i) }, e.n);
+        const b = this.cell(this.itemDefs[e.id], `${plusName(this.itemDefs[e.id], e.plus)}${e.runes ? ` ◆${e.runes.length}` : ''}`, { index: String(i) }, e.n);
         if (cooling[e.id]) {
           b.classList.add('cooling');
           const t = document.createElement('span');

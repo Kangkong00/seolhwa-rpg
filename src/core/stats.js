@@ -63,7 +63,7 @@ export function totalStats(equipped, itemDefs, weaponDefs, baseDamage, level, le
     maxHp: sum.maxHp,
     maxHpMul: 1 + p.maxHpMul,
     healMul: 1 + sum.healMul,
-    critChance: sum.critChance + p.critChance,
+    critChance: sum.critChance + p.critChance + ((blade && weaponDefs[equipped.weapon].critChance) || 0), // 새김(engrave.js) 회심
     critDamageAdd: p.critDamage,
     cooldownMul: 1 - Math.min(0.5, sum.cooldownCut + p.cooldownCut),
     swingMul: blade ? 1 - p.bladeSwingCut : 1,

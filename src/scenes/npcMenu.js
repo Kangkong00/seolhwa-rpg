@@ -12,10 +12,11 @@ import { num1, pct1 } from '../ui/format.js';
 import { maxCraft, craft, tryMix } from '../core/craft.js';
 import { itemIcon, charIcon, paintIcon } from '../ui/itemIcon.js';
 import { josa } from '../ui/josa.js';
+import { engraveMenu } from './engraveMenu.js';
 import { fusionMenu } from './fusionMenu.js';
 import { openItemInfo, useText } from './itemInfoView.js';
 
-const MENU_LABEL = { buy: '사기', sell: '팔기', learn: '무예 배우기', paint: '꾸미기', craft: '만들기', refine: '다듬기', mix: '섞어 보기', fuse: '합치기', talk: '대화' };
+const MENU_LABEL = { buy: '사기', sell: '팔기', learn: '무예 배우기', paint: '꾸미기', craft: '만들기', refine: '다듬기', mix: '섞어 보기', fuse: '합치기', engrave: '새기기', talk: '대화' };
 
 export class NpcMenu {
   constructor(scene) {
@@ -493,4 +494,4 @@ export class NpcMenu {
   }
 }
 
-Object.assign(NpcMenu.prototype, fusionMenu);
+Object.assign(NpcMenu.prototype, fusionMenu, engraveMenu);

@@ -211,5 +211,120 @@
         "desc": "왜 이런 것이 나왔는지 아무도 모른다. 둘레의 몬스터가 모두 엉덩방아를 찧는다."
       }
     }
+  },
+  "weapon": {
+    "_설명": "무기 합성 = 새김(대장장이 「새기기」, docs/spec/fusion_design.md 2, 모두 임시값, 계산은 src/core/engrave.js). energies = 칼 본디 기운(기운 맞춤: 무예 기운과 같으면 연출만 한 겹 더, 데미지 덤 없음). words = 새긴 성질 이름",
+    "max": 2,
+    "rateBase": 0.7,
+    "ratePerTier": 0.05,
+    "rateMin": 0.4,
+    "greatChance": 0.05,
+    "coinRate": 0.3,
+    "baseCoins": 100,
+    "loot": 5,
+    "colorMix": 0.4,
+    "atkMax": 0.2,
+    "fastMax": 0.16,
+    "adds": [
+      {
+        "id": "atk",
+        "name": "공격력 +",
+        "unit": "%",
+        "chance": 30,
+        "range": [
+          0.05,
+          0.1
+        ]
+      },
+      {
+        "id": "crit",
+        "name": "회심 +",
+        "unit": "%",
+        "chance": 20,
+        "range": [
+          0.05,
+          0.05
+        ]
+      },
+      {
+        "id": "fast",
+        "name": "휘두르기 빠르게 ",
+        "unit": "%",
+        "chance": 20,
+        "range": [
+          0.08,
+          0.08
+        ]
+      },
+      {
+        "id": "reach",
+        "name": "사거리 +",
+        "unit": "",
+        "chance": 15,
+        "range": [
+          6,
+          6
+        ]
+      },
+      {
+        "id": "none",
+        "name": "없음",
+        "unit": "",
+        "chance": 15,
+        "range": [
+          0,
+          0
+        ]
+      }
+    ],
+    "energies": {
+      "wood_pine": "blade",
+      "wood_oak": "blade",
+      "wood_bakdal": "blade",
+      "iron_rusty": "blade",
+      "iron_hwando": "blade",
+      "steel_hwando": "blade",
+      "bronze_ring": "qi",
+      "serpent_scale": "earth",
+      "iron_ring_great": "thunder",
+      "black_fang": "qi",
+      "cloud_long": "wind",
+      "clear_wind": "wind",
+      "white_lotus": "breath",
+      "fox_fire": "qi",
+      "iron_tusk": "earth",
+      "boar_cleaver": "earth",
+      "black_bear": "earth",
+      "big_dipper_long": "star",
+      "sain": "tiger",
+      "seven_star": "star"
+    },
+    "energyWords": {
+      "blade": "예기",
+      "wind": "바람",
+      "thunder": "벼락",
+      "earth": "땅울림",
+      "star": "별",
+      "tiger": "범",
+      "breath": "숨결",
+      "qi": "기백"
+    },
+    "words": {
+      "cloud": "구름",
+      "petal": "꽃잎",
+      "flame": "불꽃",
+      "dust": "흙먼지",
+      "star": "별빛",
+      "poison": "독",
+      "sparks": "쇠불꽃",
+      "claw3": "송곳니",
+      "windBlade": "칼바람",
+      "foxfire": "여우불",
+      "crack": "땅울림",
+      "bigShake": "산울림",
+      "goldClaw": "곰발톱",
+      "tigerClaw": "범발톱",
+      "starBurst": "별무리"
+    }
   }
 }

@@ -2,8 +2,10 @@
 // 상태: { equipped: { weapon, outfit, head, arms, feet, wrist }, bag: [{ id, n }, ...], coins }
 // 빈 칸은 빈 문자열. 옷은 벗을 수 없음(늘 하나는 입고 있음).
 // 궤적 물감(paint.js): 손에 든 칼 것은 weaponPaint, 가방의 칼은 그 칸의 paint — 끼고 벗고 버리고 주울 때 칼을 따라감.
-// 다듬기(refine.js): 낀 신발·토시 것은 plus[칸], 가방의 것은 그 칸의 plus — 같은 방식으로 따라감. 둘을 묶어 '표시(mark)' { paint, plus }라 함.
+// 다듬기(refine.js): 낀 신발·토시 것은 plus[칸], 가방의 것은 그 칸의 plus — 같은 방식으로 따라감. 새김(engrave.js): 손에 든 칼 것은 weaponRunes, 가방의 칼은 그 칸의 runes. 셋을 묶어 '표시(mark)' { paint, plus, runes }라 함.
 // 겹치는 물건(def.stack)은 가방 한 칸에 n개, 장비는 한 칸에 하나(n = 1).
+
+import { normalizeRunes } from './engrave.js';
 
 export const SLOTS = ['weapon', 'outfit', 'head', 'arms', 'feet', 'wrist'];
 const CANNOT_REMOVE = new Set(['outfit']);
@@ -13,13 +15,17 @@ const entry = (id, mark = null) => {
   const e = { id, n: 1 };
   if (mark && mark.paint) e.paint = mark.paint;
   if (mark && mark.plus) e.plus = mark.plus;
+  if (mark && mark.runes && mark.runes.length) e.runes = mark.runes;
   return e;
 };
-const markOf = (e) => (e && (e.paint || e.plus) ? { paint: e.paint, plus: e.plus } : null);
+const markOf = (e) => (e && (e.paint || e.plus || e.runes) ? { paint: e.paint, plus: e.plus, runes: e.runes } : null);
 // 칸에 낀 것의 표시를 읽고 씀
-const wornMark = (state, slot) => ({ paint: slot === 'weapon' ? state.weaponPaint : '', plus: state.plus[slot] || 0 });
+const wornMark = (state, slot) => ({ paint: slot === 'weapon' ? state.weaponPaint : '', plus: state.plus[slot] || 0, runes: slot === 'weapon' ? state.weaponRunes : null });
 const setWornMark = (state, slot, mark) => {
-  if (slot === 'weapon') state.weaponPaint = (mark && mark.paint) || '';
+  if (slot === 'weapon') {
+    state.weaponPaint = (mark && mark.paint) || '';
+    state.weaponRunes = (mark && mark.runes) || [];
+  }
   delete state.plus[slot];
   if (mark && mark.plus) state.plus[slot] = mark.plus;
 };
@@ -35,14 +41,14 @@ export function createEquipment(itemDefs, start, saved = null) {
   }
   if (!equipped.outfit) equipped.outfit = start.equipped.outfit;
   const text = (v) => (typeof v === 'string' ? v : '');
-  const state = { equipped, bag: [], coins: 0, weaponPaint: equipped.weapon ? text(src.weaponPaint) : '', plus: {} };
+  const state = { equipped, bag: [], coins: 0, weaponPaint: equipped.weapon ? text(src.weaponPaint) : '', weaponRunes: equipped.weapon ? normalizeRunes(src.weaponRunes) : [], plus: {} };
   const level = (v) => (Number.isInteger(v) && v > 0 ? v : 0);
   for (const slot of SLOTS) if (equipped[slot] && src.plus && level(src.plus[slot])) state.plus[slot] = src.plus[slot];
   // 예전 저장은 가방이 id 목록이었음 → { id, n } 로
   for (const e of src.bag) {
     const id = typeof e === 'string' ? e : e && e.id;
     const n = typeof e === 'string' ? 1 : Math.floor(e.n || 1);
-    if (known(id) && n > 0) addItem(state, itemDefs, id, n, [{ paint: text(e && e.paint), plus: level(e && e.plus) }]);
+    if (known(id) && n > 0) addItem(state, itemDefs, id, n, [{ paint: text(e && e.paint), plus: level(e && e.plus), runes: normalizeRunes(e && e.runes) }]);
   }
   const coins = Number(src.coins ?? start.coins ?? 0);
   state.coins = Number.isFinite(coins) && coins > 0 ? Math.floor(coins) : 0;

@@ -11,7 +11,7 @@ import { createProgress, addExp, expToNext, maxHpFor, damageBonus, setLevel } fr
 import { totalStats, damageTaken, levelOk, passiveSum } from '../core/stats.js';
 import { normalizeFusions, fusedDefs, goneInto } from '../core/fusion.js';
 import { fuseIcon } from '../ui/fuseIcon.js';
-import { fuseHitMods, fuseAfterHit } from './fusedFx.js';
+import { fuseHitMods, fuseAfterHit, energyArt } from './fusedFx.js';
 import { killRewards, bagLuck, GroundDrops } from '../core/loot.js';
 import { Cooldowns, normalizeSlots, autoSlot } from '../core/skills.js';
 import { gradeOf, applyMastery, masteryBonus, cooldownMulWith, countsForMastery, addMasteryUse, normalizeMastery, hasMastery, masteryName, nameRank, fxStage, applyTierColors, tierColor } from '../core/mastery.js';
@@ -40,6 +40,7 @@ import { preloadMapObjects, createMapObjects, OcclusionGhost, OcclusionFade } fr
 import { PortalFx } from './portalFx.js';
 import { showDamage } from './damageText.js';
 import { paintedWeapon } from '../core/paint.js';
+import { engravedWeapon, weaponEnergies } from '../core/engrave.js';
 import { hitStar, slashMark, weaponHitFx, trailParticle, sevenStar } from './impactFx.js';
 import { AttackButton } from '../ui/attackButton.js';
 import { GridOverlay } from './gridOverlay.js';
@@ -183,6 +184,7 @@ export class MapScene extends Phaser.Scene {
     this.act = null; // 오래 걸리는 무예를 하는 중(skillKinds.js setAct)
     this.fuseCast = null;
     this.fuseGuardMs = 0;
+    this.resonance = null; // 기운 맞춤 색
     this.skills = this.ownSkills();
     this.questDefs = Object.fromEntries(this.d.questsData.quests.map((q) => [q.id, q]));
     // 주인공 체력: 맵을 옮겨도 이어짐. 처음이거나 쓰러졌다 다시 시작하면 가득. 최대 체력은 레벨에 따라
@@ -714,7 +716,7 @@ export class MapScene extends Phaser.Scene {
       x: Math.round(this.pos.x),
       y: Math.round(this.pos.y),
       facing: this.facing,
-      equipment: { equipped: { ...this.equip.equipped }, bag: this.equip.bag.map((e) => ({ ...e })), coins: this.equip.coins, weaponPaint: this.equip.weaponPaint, plus: { ...this.equip.plus }, grants: [...(this.equip.grants || [])] },
+      equipment: { equipped: { ...this.equip.equipped }, bag: this.equip.bag.map((e) => ({ ...e })), coins: this.equip.coins, weaponPaint: this.equip.weaponPaint, weaponRunes: this.equip.weaponRunes, plus: { ...this.equip.plus }, grants: [...(this.equip.grants || [])] },
       progress: { ...this.progress },
       skills: [...this.learned],
       skillSlots: [...this.skillSlots],
@@ -775,7 +777,10 @@ export class MapScene extends Phaser.Scene {
   async setWeapon(id) {
     const list = this.d.weapons.weapons;
     // 궤적 물감을 바른 칼이면 궤적 색·흩날림만 바뀐 정의로(docs/spec/feedback_1104.md 3-1)
-    const def = paintedWeapon(list.find((w) => w.id === id) || null, this.paintDef(this.equip.weaponPaint));
+    // 새김(docs/spec/fusion_design.md 2): 공격력·빠르기·흩날림이 더해진 정의
+    const forged = engravedWeapon(list.find((w) => w.id === id) || null, this.equip.weaponRunes, this.weaponDefs, this.d.fusion.weapon);
+    this.statWeapons = forged ? { ...this.weaponDefs, [id]: forged } : this.weaponDefs;
+    const def = paintedWeapon(forged, this.paintDef(this.equip.weaponPaint));
     this.weaponDef = def;
     if (def) {
       const key = `weapon:${def.id}`;
@@ -926,7 +931,7 @@ export class MapScene extends Phaser.Scene {
       k: w.tipFromGrip / tr.refTip,
       rim: mods && mods.trailColor ? null : w.trailEdge, // 흑웅: 검은 궤적에 금빛 테두리
       pattern: w.trailPattern, // 산군 물감: 범 무늬 줄
-      color: (mods && mods.trailColor) || w.trailColor,
+      color: (this.resonance && this.resonance[1]) || (mods && mods.trailColor) || w.trailColor,
       toMap: (px, py) => pv.posePoint(px, py, x, y + ((mods && mods.trailOffset) || 0), facing === 'right'),
       res: this.pixelScale(),
       // 칼(몸 앞 +0.01)·손 덮개(+0.02) 아래, 몸 위. 뒷면은 몸 뒤
@@ -940,7 +945,17 @@ export class MapScene extends Phaser.Scene {
   swingParticles(s, w, prog, dt) {
     const kind = w.fx && w.fx.trailParticles;
     const paint = w.fx && w.fx.paintParticles;
-    if (!(kind || paint) || !s.trail.pointAt || prog <= 0.05) return;
+    if (!s.trail.pointAt || prog <= 0.05) return;
+    // 새긴 흩날림(docs/spec/fusion_design.md 2): 칼끝이 지나간 길이대로
+    (w.fx && w.fx.runeTrails || []).forEach((r, k) => {
+      const n = 8;
+      s.runeN = s.runeN || [];
+      for (s.runeN[k] = s.runeN[k] || 0; s.runeN[k] < n && prog >= (s.runeN[k] + 1) / (n + 1); s.runeN[k]++) {
+        const p = s.trail.pointAt((s.runeN[k] + 1) / (n + 1));
+        trailParticle(this, p.x, p.y, r, w.trailColor);
+      }
+    });
+    if (!(kind || paint)) return;
     if (kind === 'sevenStars') {
       s.starsLit = s.starsLit || 0;
       while (s.starsLit < 7 && prog >= (s.starsLit + 0.5) / 7.5) {
@@ -970,15 +985,15 @@ export class MapScene extends Phaser.Scene {
   // 내려치는 순간: 앞의 몬스터 1마리 맞힘 + 히트스톱·타격 불꽃·화면 흔들림
   strikeHit(w, mods = null) {
     const m = mods || {};
-    const hf = w.fx && w.fx.hitFx;
+    const has = (k) => !!w.fx && (w.fx.hitFx === k || (w.fx.runeHits || []).includes(k)); // 본디 + 새긴 것
     // 청풍검: 바람 칼날이 앞으로 16 더 날아가 맞힘
-    const reach = w.reach + (hf === 'windBlade' ? 16 : 0);
-    if (hf === 'windBlade') this.windBladeFx(w);
+    const reach = w.reach + (has('windBlade') ? 16 : 0);
+    if (has('windBlade')) this.windBladeFx(w);
     const target = findTarget(this.pos, this.facing, this.spawner.monsters, reach, w.width);
     if (!target) return;
     this.impactHit(target, this.facing, (w.damage + this.levelDamage()) * (m.damageMul || 1), {
       kind: mods ? 'skill' : 'hit',
-      knockbackPx: w.knockbackPx * (m.knockbackMul || 1) * (hf === 'crack' ? 1.5 : 1), // 쇠엄니 대도: 밀어내기 큼
+      knockbackPx: w.knockbackPx * (m.knockbackMul || 1) * (has('crack') ? 1.5 : 1), // 쇠엄니 대도: 밀어내기 큼
       stunMs: w.stunMs,
       hitStopMul: (m.hitStopMul || 1) * (w.hitStopMul || 1), // 무거운 칼(쇠엄니·산저·흑웅)은 조금 길게
       shakeMul: m.shakeMul,
@@ -1052,6 +1067,7 @@ export class MapScene extends Phaser.Scene {
     if (view && !result.killed) view.squash(im.squashMs, im.squashX, im.squashY);
     // 무기 고유 타격 연출(weapon_list.md: 구렁이 비늘검 독안개)
     if (w && w.fx && w.fx.hitFx) weaponHitFx(this, w.fx.hitFx, hx, hy, dir, w.trailColor, tierK);
+    for (const r of (w && w.fx && w.fx.runeHits) || []) weaponHitFx(this, r, hx, hy, dir, w.trailColor, tierK);
     if (roll.crit) this.sfx.play('crit');
     if (!o.quiet) {
       let stop = sfx.hitStopMs * (o.hitStopMul || 1) * (isSkill ? fxc.hitStopMul : 1);
@@ -1178,7 +1194,7 @@ export class MapScene extends Phaser.Scene {
   // 낀 장비 전체 능력치 { attack, defense, speedMul } — 옷 6종 모두 무기 자세가 있어 무기 공격력 그대로(2026-10-18)
   // + 배운 패시브(docs/spec/feedback_1020.md 8), 기세가 켜져 있으면 공격력 +
   stats() {
-    return withEffects(this.d.useState, totalStats(this.equip.equipped, this.itemDefs, this.weaponDefs, this.cfg.attack.damage, this.progress.level, this.d.economy.levels, this.passive(), this.momentumMs > 0, drinkMul(this.d.useState), { plus: this.equip.plus, cfg: this.d.recipes.refine }));
+    return withEffects(this.d.useState, totalStats(this.equip.equipped, this.itemDefs, this.statWeapons || this.weaponDefs, this.cfg.attack.damage, this.progress.level, this.d.economy.levels, this.passive(), this.momentumMs > 0, drinkMul(this.d.useState), { plus: this.equip.plus, cfg: this.d.recipes.refine }));
   }
 
   // 배운 패시브 효과 합(배운 수가 바뀔 때만 다시 셈)
@@ -1465,7 +1481,11 @@ export class MapScene extends Phaser.Scene {
     const scaled = this.fxScaled(use, st);
     this.fuseCast = sk.fused ? { sk: use, seen: new Set(), art: 0, tails: 0, healed: false } : null;
     this.lastCastSk = scaled; // 시험용(tools/test/fxtiers.mjs)
+    // 기운 맞춤(docs/spec/fusion_design.md 2-3): 칼 기운 = 무예 기운이면 궤적이 그 색으로 물들고 연출 한 겹 더(데미지 덤 없음)
+    const same = this.canSwing && sk.fuse && weaponEnergies(this.weaponDef.id, this.equip.weaponRunes, this.d.fusion.weapon).includes(sk.fuse.energy);
+    this.resonance = same ? this.d.fusion.skill.energies[sk.fuse.energy].colors : null;
     if (!run || !run(this, scaled)) {
+      this.resonance = null;
       this.masteryCast = null;
       this.skillFx.prepare(null);
       return;
@@ -1473,6 +1493,10 @@ export class MapScene extends Phaser.Scene {
     // 회복 무예는 맞히는 몬스터가 없어 싸우는 중에 쓰면 셈
     if (mc && mc.healKinds.includes(sk.kind) && this.lastFought && this.calmMs < mc.healCombatMs) this.noteMastery(this.lastFought);
     this.skillFx.start({ ...use, name: this.skillDisplayName(sk) }, color); // 범위 덤만 곱한 값(꾸밈 배율은 공통 층이 fxStyle로)
+    if (same) {
+      this.skillFx.sigil({ x: this.pos.x, y: this.pos.y }, this.resonance[0]);
+      energyArt(this, sk.fuse.energy, this.pos.x, this.pos.y, this.facing);
+    }
     // 칠보 팔찌·무예 달인: 기다림 −, 관리자 '무예 기다림 없음'이면 기다리지 않음
     if (!this.d.admin.noCooldown) this.cooldowns.start(id, sk.cooldownMs * this.skillCooldownMul(sk));
     this.refreshSkills();
@@ -2009,6 +2033,7 @@ export class MapScene extends Phaser.Scene {
     // 공격: 쿨다운이 끝났고 버튼(스페이스)이 눌려 있으면 주먹
     this.attackCooldown = Math.max(0, this.attackCooldown - dt);
     this.fuseGuardMs = Math.max(0, this.fuseGuardMs - dt);
+    if (this.resonance && !this.swing && !this.spin && !this.act) this.resonance = null;
     this.punchMs = Math.max(0, this.punchMs - dt);
     // 쿨다운 중에 톡 친 것은 버리지 않고 쿨다운이 끝나면 나감
     // 휘두르는 중에 누른 것도 버리지 않고 끝난 뒤 나감

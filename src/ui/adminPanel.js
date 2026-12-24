@@ -203,6 +203,15 @@ export class AdminPanel {
     });
     learnAll.disabled = !left;
     body.appendChild(this.row('무예', learnAll));
+    // 무기 새김 시험: 재료(칼 여러 자루·가죽·엽전)를 주고 새기기 창을 바로 엶
+    body.appendChild(this.row('무기 새김', this.btn('재료 받고 새기기 열기', () => {
+      for (const id of ['fox_fire', 'white_lotus', 'sain', 'iron_ring_great']) addItem(s.equip, s.itemDefs, id, 1);
+      for (const h of s.d.recipes.refine.hides) addItem(s.equip, s.itemDefs, h.item, 20);
+      s.equip.coins += 200000;
+      this.close();
+      s.openNpc(s.d.npcs.npcs.find((n) => n.menu.includes('engrave')));
+      s.npcMenu.engrave();
+    })));
     // 무예 합성 시험: 재료·엽전을 채우고 합치기 창을 바로 엶(숙련은 아래에서)
     body.appendChild(this.row('무예 합성', this.btn('재료 받고 합치기 열기', () => {
       addItem(s.equip, s.itemDefs, s.d.fusion.skill.bossItems[0], 5);

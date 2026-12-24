@@ -1,5 +1,6 @@
 // 아이템 정보창의 내용(docs/spec/feedback_1015.md 5·6). 그리기는 src/ui/itemInfo.js.
 // 능력치는 지금 낀 것과 비교해 ▲(초록)/▼(빨강). 전리품 설명은 가게(buys)·무예 재료(cost)·의뢰(need)에서 자동으로 만듦.
+import { engravedWeapon, engravedName, runeText } from '../core/engrave.js';
 import { weaponAttack, swingSpeedLabel, levelOk } from '../core/stats.js';
 import { josa } from '../ui/josa.js';
 import { formatNum, num1, pct1 } from '../ui/format.js';
@@ -37,7 +38,7 @@ export function kindLabel(def) {
 
 // 능력치 줄들: [{ text, cmp(+1/-1/0), diff }]
 // plus: 이 물건이 다듬어진 정도(신발·토시)
-export function itemStats(s, def, plus = 0) {
+export function itemStats(s, def, plus = 0, runes = null) {
   const cfg = s.d.recipes.refine;
   const mine = refinedStats(def, plus, cfg);
   const worn = def.slot ? refinedStats(s.itemDefs[s.equip.equipped[def.slot]], s.equip.plus[def.slot], cfg) : {};
@@ -49,9 +50,10 @@ export function itemStats(s, def, plus = 0) {
     out.push({ text: `${label} ${fmt(value)}`, cmp: Math.sign(diff), diff: fmt(Math.abs(diff)) });
   };
   if (def.slot === 'weapon') {
-    const w = s.weaponDefs[def.id];
-    const atk = weaponAttack(def.id, s.weaponDefs, s.cfg.attack.damage, lv, s.d.economy.levels);
-    const cur = weaponAttack(eq.weapon, s.weaponDefs, s.cfg.attack.damage, lv, s.d.economy.levels);
+    // 새긴 칼은 새김을 더한 값으로
+    const w = engravedWeapon(s.weaponDefs[def.id], runes, s.weaponDefs, s.d.fusion.weapon);
+    const atk = weaponAttack(def.id, { [def.id]: w }, s.cfg.attack.damage, lv, s.d.economy.levels);
+    const cur = weaponAttack(eq.weapon, s.statWeapons || s.weaponDefs, s.cfg.attack.damage, lv, s.d.economy.levels);
     if (eq.weapon === def.id) out.push({ text: `공격력 ${formatNum(atk)}` });
     else cmpLine('공격력', atk, cur);
     out.push({ text: `휘두르기 ${swingSpeedLabel(w)}` });
@@ -83,8 +85,9 @@ export function itemStats(s, def, plus = 0) {
 }
 
 // 설명 줄들: desc가 있으면 그것, 전리품은 쓰임을 자동으로
-export function itemDesc(s, def, paint = null) {
+export function itemDesc(s, def, paint = null, runes = null) {
   const lines = [];
+  for (const r of runes || []) lines.push(`새김: ${runeText(r, s.d.fusion.weapon)}`);
   if (paint) lines.push(`궤적: ${paint.name} (${paint.desc})`);
   if (def.desc) lines.push(def.desc);
   const ut = useText(def);
@@ -129,6 +132,7 @@ export function openItemInfo(s, id, context) {
   if (!def) return;
   const warn = levelWarn(s, def);
   const plus = context.type === 'slot' ? s.equip.plus[context.slot] || 0 : context.type === 'bag' ? (s.equip.bag[context.index] || {}).plus || 0 : 0;
+  const runes = def.slot !== 'weapon' ? null : context.type === 'slot' ? s.equip.weaponRunes : context.type === 'bag' ? (s.equip.bag[context.index] || {}).runes : null;
   const actions = [];
   if (context.type === 'bag') {
     if (def.slot) actions.push({ label: '끼기', primary: true, disabled: !!warn, onClick: () => { s.itemInfo.hide(); s.equipFromBagIndex(context.index); } });
@@ -143,11 +147,11 @@ export function openItemInfo(s, id, context) {
     actions.push({ label: '팔기', primary: true, onClick: () => { s.itemInfo.hide(); context.onSell(); } });
   }
   s.itemInfo.show({
-    def,
+    def: runes && runes.length ? { ...def, name: engravedName(def.name, runes, s.d.fusion.weapon) } : def,
     kind: `${kindLabel(def)}${plus ? ` · 다듬기 +${plus}` : ''}${context.type === 'slot' ? ' · 끼고 있음' : ''}`,
-    stats: itemStats(s, def, plus),
+    stats: itemStats(s, def, plus, runes),
     warn,
-    desc: itemDesc(s, def, def.slot === 'weapon' ? s.paintDef(context.type === 'slot' ? s.equip.weaponPaint : context.type === 'bag' ? (s.equip.bag[context.index] || {}).paint : '') : null),
+    desc: itemDesc(s, def, def.slot === 'weapon' ? s.paintDef(context.type === 'slot' ? s.equip.weaponPaint : context.type === 'bag' ? (s.equip.bag[context.index] || {}).paint : '') : null, runes),
     price: context.type === 'buy' && context.price ? `값 ${context.price}` : def.sellPrice ? `파는 값 ${s.coinsText(def.sellPrice)}` : '',
     actions,
   });
