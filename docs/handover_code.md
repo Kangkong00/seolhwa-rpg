@@ -93,3 +93,4 @@
 - **2026-12-24 걷는 길·배경음악**: 격자는 `tools/data/walkfix_1224.py`(다각형)로 고치고 `walkpaths.mjs`·`mapcheck.mjs`·`walkview.py`로 확인(맵 그림이 바뀌면 셋 다 다시). 배경음악은 `data/music.json` + `src/audio/musicSynth.js`(순수 계산, 브라우저 OfflineAudioContext는 곡당 14초라 쓰지 않음), 시험 `music.mjs`.
 - **2026-12-24 첫 화면 전설**: 게임 이름 「서낭길의 전설」. `src/ui/legend.js`·`data/legend.json`·`docs/spec/story.md`. `main.js showLegend`가 장면을 멈추고 띄움(처음 한 번, 성황당 「돌 얹기」). **시험은 주소에 `?nolegend`**(없으면 전설이 화면을 덮어 누르기가 안 됨), 전설 시험은 `legend.mjs`. 글을 바꾸면 `tools/data/legend_font.py`. 
 - **2026-12-24 1장 이야기**: `core/quests.js`(requires·kill·countKill), `scenes/story.js`(할 일·느낌표·단서 글·서낭나무 빛), 글은 `data/quests.json`·`data/story.json`. 의뢰는 이제 `npcs.json`이 아니라 의뢰의 `giver`로 찾음. 시험 `story.mjs`. **남은 일**: 2장 강나루는 맵·몬스터 그림이 필요(기획 쪽), 관리자 「지금 할 일 이루기」로 이야기만 빨리 볼 수 있음.
+- **2026-12-24 2장 준비**: 설계 초안 `docs/spec/chapter2_river.md`, Flow 151~172 `docs/prompts_2026-12-24_chapter2.md`. 강콩 확인과 그림을 기다림. 그림이 오면 초안의 "Claude Code가 할 일" 순서로.
