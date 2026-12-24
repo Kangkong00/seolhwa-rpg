@@ -415,6 +415,14 @@ export class AdminPanel {
       body.appendChild(stepper('coins', '엽전', 1, 1, 10));
       body.appendChild(stepper('dropChance', '전리품 확률', 0.5, 1, 5));
     }
+    // 배경음악 미리 듣기(docs/spec/sound.md): 맵을 옮기면 그 맵 곡으로 돌아감
+    body.appendChild(el('div', 'ad-group', '배경음악 듣기 (★ = 우두머리 방)'));
+    const mus = s.d.music;
+    for (const [id, t] of Object.entries(mus.cfg.tracks)) {
+      const one = (key, label) => this.btn(label, () => { mus.play(key); this.note(mus.on ? `배경음악: ${t.name}` : '음악이 꺼져 있습니다 — 소리 단추를 눌러 켜세요'); this.render(); }, mus.want === key ? 'on' : '');
+      const hasBoss = Object.values(mus.cfg.maps).some((m) => m.t === id && m.boss);
+      body.appendChild(this.row(t.name, one(id, '듣기'), ...(hasBoss ? [one(`${id}*`, '★')] : [])));
+    }
     body.appendChild(el('div', 'ad-group', '화면'));
     // 빛 번짐(docs/spec/feedback_1021.md 추가 수정): 이번 실행만. 기본은 fxCommon.bloom, 아이폰·사파리는 자동으로 끔
     const fx = s.skillFx;

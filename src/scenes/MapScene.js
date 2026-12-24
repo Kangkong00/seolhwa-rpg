@@ -233,8 +233,8 @@ export class MapScene extends Phaser.Scene {
         onBag: () => this.d.scene.setBagOpen(!this.d.equipPanel.open),
         onRecall: () => this.d.scene.startRecall(),
         onSound: () => {
-          this.d.sfx.setMuted(!this.d.sfx.muted);
-          this.d.hud.setSoundOn(!this.d.sfx.muted);
+          this.d.hud.setSoundMode(this.d.sfx.cycleMode());
+          this.d.music.update();
         },
         onGrid: () => this.d.scene.setGridMode(!this.d.scene.gridOn),
         onAdmin: () => this.d.adminPanel.toggle(),
@@ -281,7 +281,7 @@ export class MapScene extends Phaser.Scene {
       this.d.actionPad.apply(this.d.game.actionPad || { layout: 'rows' });
       // 조이스틱 자리(왼쪽)에 선 사람을 눌러도 창이 뜨게
       this.d.joystick.tapHandler = (cx, cy) => this.d.scene.tapNpcAtClient(cx, cy);
-      this.d.hud.setSoundOn(!this.d.sfx.muted);
+      this.d.hud.setSoundMode(this.d.sfx.mode);
       // 자동 저장: 앱이 가려질 때
       const saveNow = () => this.d.scene.save();
       document.addEventListener('visibilitychange', () => document.hidden && saveNow());
@@ -308,6 +308,7 @@ export class MapScene extends Phaser.Scene {
     if (this.npcPanel.open) this.setNpcOpen(false); // 맵을 옮기면 창은 닫음
     // 효과음 (Phaser 장면에 이미 'sound'가 있어 sfx 이름으로 둠)
     this.sfx = this.d.sfx;
+    this.d.music.setMap(this.d.mapId); // 맵마다 다른 배경음악(같은 곡이면 이어짐)
     this.overlay = new GridOverlay(this);
     this.setGridMode(false);
     this.setupPainting();

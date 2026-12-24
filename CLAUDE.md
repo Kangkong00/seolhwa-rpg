@@ -82,7 +82,7 @@ docs/          문서 사본
 | [docs/spec/combat.md](docs/spec/combat.md) | 때리기(맞히기·히트), 싸움 규칙(맞으면 반격·포기), 주인공 체력·체력바 |
 | [docs/spec/monsters.md](docs/spec/monsters.md) | 몬스터 그림 규격, 들쥐·큰 들쥐 크기, 돌아다니기, 몬스터 구역(`spawnZones`) |
 | [docs/spec/maps.md](docs/spec/maps.md) | 마을·들쥐굴 그림, 격자·지붕 가림(`occluders`), 맵 이동(`portals`)·던전 입구 표시, 닭장 마당 길 |
-| [docs/spec/sound.md](docs/spec/sound.md) | 효과음(코드로 만든 소리, 파일로 바꾸는 방법, 아이폰 첫 터치) |
+| [docs/spec/sound.md](docs/spec/sound.md) | 효과음(코드로 만든 소리, 파일로 바꾸는 방법, 아이폰 첫 터치), **배경음악**(`data/music.json` 악보) |
 | [docs/plan.md](docs/plan.md) | 개발 계획서 사본(최신본은 위 링크) |
 | [docs/handover_planning.md](docs/handover_planning.md) | 기획 대화 인수인계서(역할 나누기, 강콩과 일하는 방식, Flow 요령, 다음 할 일) |
 | [docs/handover_code.md](docs/handover_code.md) | **Claude Code 인수인계서**(새 Claude Code 대화는 이것부터): 일하는 방식, 커밋·배포, 코드 지도, 시험하는 법(`tools/test/`)과 함정, 남은 일·알려진 문제 |
@@ -153,6 +153,8 @@ docs/          문서 사본
 - [x] **숨은 조합 3**(`feedback_1104.md` 3-4, `secrets.md` 4~6): 약방·방물장수·포목점 「섞어 보기」 — 강콩 아이폰 확인 필요
 - [x] **무예 합성·무기 새김·기운 맞춤**(`fusion_design.md` 1-5·2-4 "반영됨"): 늙은 군관 「합치기」, 대장장이 「새기기」, 비전·이상한 무예 — 강콩 아이폰 확인 필요, 숫자는 임시값
 - [x] **능력치 숙련·수련 나무**(`mastery_fusion.md` "능력치 숙련 반영됨", `secrets.md` 3) — 강콩 아이폰 확인 필요
+- [x] **걷는 길을 그림에 맞춤(맵 20곳)**(`docs/spec/maps.md` 맨 아래, 2026-12-24 강콩: 제일 중요한 게 이동 동선): 막혀 있던 방·언덕길·제단 열기, 벽·냇물 막기, 시험 `walkpaths.mjs` — 강콩 아이폰 확인 필요
+- [x] **배경음악**(`docs/spec/sound.md` "배경음악"): 마을·뒷산·사냥터 9곳 모두 다른 곡 + 우두머리 방, 소리 단추 세 단계, 관리자 설정 탭에서 듣기 — 강콩 아이폰 확인 필요
 - [ ] 그림을 기다리는 것: 특수 무기 3자루(`feedback_1104.md` 4-3, 그림 12장), 약·술·음식·경옥고 등 아이콘, 10등급 마무리 그림, 방물장수 옆모습
 
 ## 작업 규칙

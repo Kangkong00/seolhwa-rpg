@@ -4,6 +4,7 @@ import { loadSave } from './save/localSave.js';
 import { Joystick } from './ui/joystick.js';
 import { MoveInput } from './ui/input.js';
 import { SoundPlayer } from './audio/sound.js';
+import { MusicPlayer } from './audio/music.js';
 import { setSlotCount } from './core/skills.js';
 
 async function fetchJson(url) {
@@ -37,7 +38,7 @@ async function boot() {
   lockPageGestures();
   const loading = document.getElementById('loading');
 
-  const [game, outfits, monsters, weapons, sounds, items, economy, skills, npcs, quests, recipes, fusion] = await Promise.all([
+  const [game, outfits, monsters, weapons, sounds, items, economy, skills, npcs, quests, recipes, fusion, musicCfg] = await Promise.all([
     fetchJson('data/game.json'),
     fetchJson('data/outfits.json'),
     fetchJson('data/monsters.json'),
@@ -50,6 +51,7 @@ async function boot() {
     fetchJson('data/quests.json'),
     fetchJson('data/recipes.json'),
     fetchJson('data/fusion.json'),
+    fetchJson('data/music.json'),
   ]);
   setSlotCount(game.skillSlots); // 무예 칸 수
   // 머리 장비 위치(옷·자세별, 모자 종류와 무관)
@@ -58,6 +60,7 @@ async function boot() {
   if (document.fonts && document.fonts.load) document.fonts.load(`30px ${economy.levelUpFx.font}`, '레벨 업!').catch(() => {});
   // 효과음: 첫 터치 때 켜짐 (아이폰 사파리)
   const sfx = new SoundPlayer(sounds);
+  const music = new MusicPlayer(musicCfg, sfx);
   // 맵 파일은 한 번 받은 것을 다시 씀
   const mapCache = new Map();
   // 물건 조각 목록(objects)이 있으면 함께 받아 objectsData로 붙임(파일로 내보낼 때는 빠지게 숨은 값으로).
@@ -192,6 +195,7 @@ async function boot() {
     recipes,
     fusion,
     sfx,
+    music,
     mapId,
     mapJson,
     fetchMap,

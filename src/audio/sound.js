@@ -4,6 +4,7 @@
 // 같은 소리가 질리지 않게 매번 높낮이를 ±pitchJitter 만큼 무작위로 바꿈.
 
 const MUTE_KEY = 'seolhwa-rpg:sound-muted';
+const MUSIC_KEY = 'seolhwa-rpg:music-off';
 
 // ---------- 코드로 만드는 소리 ----------
 // 모두 (ctx, out, t, p) → 소리를 out에 연결해 t초에 시작. p = 높낮이 배율(1 ± jitter)
@@ -225,8 +226,28 @@ export class SoundPlayer {
     } catch {
       this.muted = false;
     }
+    this.musicOff = false; // 배경음악만 끔(효과음은 남음)
+    try {
+      this.musicOff = window.localStorage.getItem(MUSIC_KEY) === '1';
+    } catch {
+      this.musicOff = false;
+    }
+    this.onReady = null; // 소리가 켜진 뒤 한 번(배경음악 시작)
     this.unlock = this.unlock.bind(this);
-    // 첫 터치·클릭·키 입력 때 소리 켜기 (캡처 단계라 조이스틱·버튼이 막아도 받음)
+    this.listen();
+    // 앱이 가려지면 음악까지 멈추고(잠금 화면에서 계속 들리지 않게), 돌아오면 다시. 바로 못 켜지면 다음 터치에서
+    document.addEventListener('visibilitychange', () => {
+      if (!this.ctx) return;
+      if (document.hidden) this.ctx.suspend().catch(() => {});
+      else {
+        this.ctx.resume().catch(() => {});
+        this.listen();
+      }
+    });
+  }
+
+  // 첫 터치·클릭·키 입력 때 소리 켜기 (캡처 단계라 조이스틱·버튼이 막아도 받음)
+  listen() {
     for (const ev of ['touchstart', 'touchend', 'pointerdown', 'keydown']) {
       window.addEventListener(ev, this.unlock, { capture: true, passive: true });
     }
@@ -241,8 +262,9 @@ export class SoundPlayer {
       this.master.connect(this.ctx.destination);
       this.applyVolume();
       this.loadFiles();
+      if (this.onReady) this.onReady();
     }
-    if (this.ctx.state === 'suspended') this.ctx.resume();
+    if (this.ctx.state !== 'running') this.ctx.resume(); // 전화·다른 앱 뒤에는 아이폰이 'interrupted'로 둠
     this.enablePlaybackMode();
     // 아이폰: 사용자 입력 안에서 빈 소리를 한 번 내야 이후 소리가 남
     const b = this.ctx.createBuffer(1, 1, 22050);
@@ -323,6 +345,27 @@ export class SoundPlayer {
       // 저장 못 해도 이번 실행에서는 적용
     }
     this.applyVolume();
+  }
+
+  setMusicOff(off) {
+    this.musicOff = off;
+    try {
+      window.localStorage.setItem(MUSIC_KEY, off ? '1' : '0');
+    } catch {
+      // 저장 못 해도 이번 실행에서는 적용
+    }
+  }
+
+  // 소리 단추: 모두 켬 → 음악만 끔 → 모두 끔 → 모두 켬. 반환 'on' | 'sfx' | 'off'
+  get mode() {
+    return this.muted ? 'off' : this.musicOff ? 'sfx' : 'on';
+  }
+
+  cycleMode() {
+    const next = { on: 'sfx', sfx: 'off', off: 'on' }[this.mode];
+    this.setMuted(next === 'off');
+    this.setMusicOff(next === 'sfx');
+    return next;
   }
 
   // opts: { pitch: 높낮이 배율, volume: 크기 배율 }

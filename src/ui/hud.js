@@ -54,9 +54,10 @@ export class Hud {
     this.bagBtn.classList.toggle('on', on);
   }
 
-  setSoundOn(on) {
-    this.soundBtn.textContent = on ? '소리 켬' : '소리 끔';
-    this.soundBtn.classList.toggle('off', !on);
+  // mode: 'on'(음악+효과음) | 'sfx'(효과음만) | 'off'
+  setSoundMode(mode) {
+    this.soundBtn.textContent = { on: '소리 켬', sfx: '음악 끔', off: '소리 끔' }[mode];
+    this.soundBtn.classList.toggle('off', mode === 'off');
   }
 
   setGridOn(on) {
