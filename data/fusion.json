@@ -326,5 +326,59 @@
       "tigerClaw": "범발톱",
       "starBurst": "별무리"
     }
+  },
+  "training": {
+    "_설명": "능력치 숙련(docs/spec/mastery_fusion.md 숙련 제안 v1, 모두 임시값, 계산은 src/core/training.js). 다음 등급까지 perGrade × 지금 등급, 등급마다 perUp. 체력·힘·방어는 무예 숙련과 같은 몬스터만 셈(내 구간 −1 이상). walkCellPx = 걸음 한 칸. tree = 숨은 수련 나무(secrets.md 3)",
+    "maxGrade": 10,
+    "walkCellPx": 16,
+    "stats": {
+      "hp": {
+        "name": "체력",
+        "perGrade": 30,
+        "perUp": 0.02,
+        "text": "최대 체력 +"
+      },
+      "power": {
+        "name": "힘",
+        "perGrade": 150,
+        "perUp": 0.015,
+        "text": "공격력 +"
+      },
+      "guard": {
+        "name": "방어",
+        "perGrade": 100,
+        "perUp": 0.015,
+        "text": "받는 데미지 −"
+      },
+      "walk": {
+        "name": "걸음",
+        "perGrade": 5000,
+        "perUp": 0.005,
+        "text": "걸음 +"
+      }
+    },
+    "tree": {
+      "map": "village",
+      "x": 440,
+      "y": 700,
+      "radius": 90,
+      "steps": [
+        {
+          "count": 1000,
+          "attack": 5,
+          "text": "손바닥에 굳은살이 박였다"
+        },
+        {
+          "count": 3000,
+          "attack": 10,
+          "text": "서낭나무 잎이 함께 흔들린다"
+        },
+        {
+          "count": 10000,
+          "attack": 20,
+          "text": "만 번. 나무가 고개를 숙인 것 같다"
+        }
+      ]
+    }
   }
 }

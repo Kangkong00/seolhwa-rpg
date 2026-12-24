@@ -9,6 +9,7 @@ import { loadOutfitImages, buildOutfitFrames, loadImage, downscale, loadHeadImag
 import { createEquipment, equipFromBag, unequip, canUnequip, useFromBag, addItem, countItem, removeItem } from '../core/equipment.js';
 import { createProgress, addExp, expToNext, maxHpFor, damageBonus, setLevel } from '../core/progress.js';
 import { totalStats, damageTaken, levelOk, passiveSum } from '../core/stats.js';
+import { TRAIN_KEYS, normalizeTraining, addTraining, addTreeSwing, trainingBonus, trainGrade } from '../core/training.js';
 import { normalizeFusions, fusedDefs, goneInto } from '../core/fusion.js';
 import { fuseIcon } from '../ui/fuseIcon.js';
 import { fuseHitMods, fuseAfterHit, energyArt } from './fusedFx.js';
@@ -169,6 +170,7 @@ export class MapScene extends Phaser.Scene {
     if (!this.d.useState) this.d.useState = createUseState();
     if (this.d.sansamEaten === undefined) this.d.sansamEaten = Math.max(0, Math.floor((save && save.sansamEaten) || 0));
     if (!this.d.grown) this.d.grown = { ...((save && save.grown) || {}) }; // 산삼 말고 영구 최대 체력을 올리는 것(경옥고): { 물건 id: 먹은 횟수 }
+    if (!this.d.training) this.d.training = normalizeTraining(save && save.training); // 능력치 숙련(docs/spec/mastery_fusion.md)
     if (!this.d.secretsFound) this.d.secretsFound = Array.isArray(save && save.secretsFound) ? [...save.secretsFound] : [];
     if (!this.d.cooldowns) this.d.cooldowns = new Cooldowns();
     // 무예 칸 4개(무예창에서 고름, 저장됨). 저장이 없으면 배운 순서대로
@@ -430,8 +432,10 @@ export class MapScene extends Phaser.Scene {
     const pa = (st.passiveAttack ? ` (+${st.passiveAttack} 패시브)` : '') + (st.extraAttack ? ` (+${st.extraAttack} 술)` : '');
     const ps = (st.passiveSpeed ? ` (+${Math.round(st.passiveSpeed * 100)}% 패시브)` : '') + (st.foodSpeed ? ` (+${Math.round(st.foodSpeed * 100)}% 음식)` : '');
     const totals = `공격력 ${formatNum(st.attack)}${pa} · 방어력 ${formatNum(st.defense)} · 걸음 ${st.speedMul > 1 ? `+${pct1(st.speedMul - 1)}%` : '보통'}${ps}`;
+    const tc = this.d.fusion.training;
+    const trained = TRAIN_KEYS.map((k) => `${tc.stats[k].name} ${trainGrade(this.d.training, k, tc)}`).join(' · ');
     this.bagMessage = message;
-    this.equipPanel.render(this.equip, message, this.coinsText(this.equip.coins), totals, this.progress.level, this.bagCooling());
+    this.equipPanel.render(this.equip, message, this.coinsText(this.equip.coins), `${totals.replaceAll(' 패시브)', ' 패시브·수련)')}\n수련 ${trained}`, this.progress.level, this.bagCooling());
   }
 
   // 조이스틱·공격·무예 버튼 보이기(창이 열려 있으면 숨김)
@@ -726,6 +730,7 @@ export class MapScene extends Phaser.Scene {
       quests: { ...this.quests },
       sansamEaten: this.d.sansamEaten,
       grown: { ...this.d.grown },
+      training: { ...this.d.training },
       secretsFound: [...this.d.secretsFound],
     });
   }
@@ -1033,6 +1038,7 @@ export class MapScene extends Phaser.Scene {
     if (isSkill) this.skillFx.markHit(target.id); // 맞은 몬스터는 어둡게 하지 않음
     this.lastFought = { type: target.type, clone: !!target.clone };
     if (isSkill) this.noteMastery(target); // 무예 숙련 셈
+    else this.train('power', 1, target);
     // 평타는 조금 더 밀려남(impact.knockbackMul)
     const knock = (o.knockbackPx ?? this.cfg.attack.knockbackPx) * (isSkill ? 1 : im.knockbackMul) + (fm ? fm.knock : 0);
     const result = hitMonster(target, dir, this.adminDamage(target, roll.damage), knock, Math.max(o.stunMs ?? this.cfg.attack.stunMs, fm ? fm.stunMs : 0));
@@ -1187,6 +1193,7 @@ export class MapScene extends Phaser.Scene {
         this.pos.y = m.y;
       }
     }
+    if (!mods) this.trainTree();
     if (w) this.startSwing(mods);
     else this.punch(mods);
   }
@@ -1203,8 +1210,37 @@ export class MapScene extends Phaser.Scene {
     const c = this.d.passiveCache;
     if (c && c.n === learned.length) return c.p;
     const p = passiveSum(this.d.skills.skills, learned);
+    // 능력치 숙련·수련 나무를 같은 자리에 더함(등급이 오르면 passiveCache를 비움)
+    for (const [k, v] of Object.entries(trainingBonus(this.d.training, this.d.fusion.training))) p[k] = (p[k] || 0) + v;
     this.d.passiveCache = { n: learned.length, p };
     return p;
+  }
+
+  // 능력치 숙련을 셈(docs/spec/mastery_fusion.md 숙련 제안 v1). 등급이 오르면 머리 위 글자
+  train(key, n, monster = null) {
+    const cfg = this.d.fusion.training;
+    if (monster && !countsForMastery(this.monsterDefs[monster.type], monster, this.progress.level, this.d.skills.mastery)) return;
+    const up = addTraining(this.d.training, key, n, cfg);
+    if (!up) return;
+    this.d.passiveCache = null;
+    this.refreshAfterPassive();
+    showMasteryUp(this, `${cfg.stats[key].name} 수련 ${up}`, up >= cfg.maxGrade, this.d.skills.mastery, this.d.getPixelRatio());
+    this.sfx.play('learn');
+    this.save();
+  }
+
+  // 숨은 수련 나무(docs/spec/secrets.md 3): 서낭나무 가까이에서 평타를 휘두른 횟수
+  trainTree() {
+    const t = this.d.fusion.training.tree;
+    if (this.d.mapId !== t.map || Math.hypot(this.pos.x - t.x, this.pos.y - t.y) > t.radius) return;
+    const step = addTreeSwing(this.d.training, this.d.fusion.training);
+    if (!step) return;
+    if (!this.d.secretsFound.includes('tree_training')) this.d.secretsFound.push('tree_training');
+    this.d.passiveCache = null;
+    this.refreshAfterPassive();
+    this.toast.show(`${t.steps[step - 1].text} (공격력 +${t.steps[step - 1].attack})`, 4000);
+    this.sfx.play('levelUp');
+    this.save();
   }
 
   // 패시브를 새로 배운 뒤: 최대 체력(단련된 몸)·능력치 다시 맞춤. 늘어난 최대 체력만큼 지금 체력도 늘림
@@ -1766,6 +1802,10 @@ export class MapScene extends Phaser.Scene {
     }
     this.playerView.setHp(this.player.hp / this.player.maxHp);
     this.playerView.flash(ph.flashColor, ph.flashMs);
+    if (bite.monster && !result.killed) {
+      this.train('guard', 1, bite.monster);
+      this.train('hp', result.damage / this.player.maxHp, bite.monster);
+    }
     showDamage(this, this.pos.x, this.pos.y - this.cfg.player.height - 8, result.damage, this.cfg.hitFx, this.d.getPixelRatio(), 'player');
     this.knock = { dir: bite.dir, left: bite.knockbackPx ?? ph.knockbackPx }; // 쥐왕 돌진은 더 많이 밀려남
     // 산군 포효: rootMs 동안 못 움직임
@@ -2084,6 +2124,7 @@ export class MapScene extends Phaser.Scene {
       // 걸음 = 기본 속도 × 장비 걸음 배율(짚신) × 휘돌려 베기 중이면 moveMul
       const speed = p.speed * this.stats().speedMul * (this.spin ? this.spin.sk.moveMul : 1);
       const res = moveStep(this.map.grid, this.pos, this.dir, (speed * dt) / 1000, p.footBox, p.cornerSlide);
+      if (res.moved) this.train('walk', Math.hypot(res.x - this.pos.x, res.y - this.pos.y) / this.d.fusion.training.walkCellPx);
       this.pos.x = res.x;
       this.pos.y = res.y;
       this.moving = res.moved;

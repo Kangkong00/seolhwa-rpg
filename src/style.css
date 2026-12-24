@@ -1062,6 +1062,7 @@ html, body {
 }
 
 .equip-totals {
+  white-space: pre-line;
   font-size: 12px;
   color: #ffe9b0;
   margin: -2px 0 6px;

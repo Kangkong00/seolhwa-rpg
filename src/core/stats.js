@@ -47,8 +47,9 @@ export function totalStats(equipped, itemDefs, weaponDefs, baseDamage, level, le
     for (const k of Object.keys(sum)) sum[k] += s[k] || 0;
   }
   const p = passive || passiveSum([], []);
+  sum.attack += p.attackFlat || 0; // 능력치 숙련·수련 나무(training.js)
   const blade = !!(equipped.weapon && weaponDefs[equipped.weapon]);
-  const attackMul = (1 + (blade ? p.bladeAttackMul : 0) + (momentum ? p.momentumAttackMul : 0)) * extraMul;
+  const attackMul = (1 + (blade ? p.bladeAttackMul : 0) + (momentum ? p.momentumAttackMul : 0) + (p.attackMul || 0)) * extraMul;
   const base = weaponAttack(equipped.weapon, weaponDefs, baseDamage, level, levelsCfg) + sum.attack;
   const attack = Math.round(base * attackMul);
   return {
