@@ -2,7 +2,8 @@
 // 능력치는 지금 낀 것과 비교해 ▲(초록)/▼(빨강). 전리품 설명은 가게(buys)·무예 재료(cost)·의뢰(need)에서 자동으로 만듦.
 import { weaponAttack, swingSpeedLabel, levelOk } from '../core/stats.js';
 import { josa } from '../ui/josa.js';
-import { formatNum } from '../ui/format.js';
+import { formatNum, num1, pct1 } from '../ui/format.js';
+import { refinedStats } from '../core/refine.js';
 
 const SLOT_KIND = { weapon: '무기', outfit: '옷', head: '머리', arms: '팔', feet: '발', wrist: '팔찌' };
 
@@ -35,7 +36,11 @@ export function kindLabel(def) {
 }
 
 // 능력치 줄들: [{ text, cmp(+1/-1/0), diff }]
-export function itemStats(s, def) {
+// plus: 이 물건이 다듬어진 정도(신발·토시)
+export function itemStats(s, def, plus = 0) {
+  const cfg = s.d.recipes.refine;
+  const mine = refinedStats(def, plus, cfg);
+  const worn = def.slot ? refinedStats(s.itemDefs[s.equip.equipped[def.slot]], s.equip.plus[def.slot], cfg) : {};
   const lv = s.progress.level;
   const eq = s.equip.equipped;
   const out = [];
@@ -51,12 +56,11 @@ export function itemStats(s, def) {
     else cmpLine('공격력', atk, cur);
     out.push({ text: `휘두르기 ${swingSpeedLabel(w)}` });
   } else if (def.slot === 'feet') {
-    const v = (def.stats && def.stats.speed) || 0;
-    const curDef = eq.feet && s.itemDefs[eq.feet];
-    const cur = (curDef && curDef.stats && curDef.stats.speed) || 0;
-    const pct = (x) => `+${Math.round(x * 100)}%`;
+    const v = mine.speed || 0;
+    const cur = worn.speed || 0;
+    const pct = (x) => `+${pct1(x)}%`;
     if (eq.feet === def.id) out.push({ text: `걸음 ${pct(v)}` });
-    else cmpLine('걸음', v, cur, (x) => (x >= 0 ? pct(x) : `${Math.round(x * 100)}%`));
+    else cmpLine('걸음', v, cur, (x) => (x >= 0 ? pct(x) : `${pct1(x)}%`));
   } else if (def.slot === 'wrist') {
     // 팔찌: 능력치 이름대로 한 줄씩
     const st = def.stats || {};
@@ -66,11 +70,10 @@ export function itemStats(s, def) {
     if (st.attack) out.push({ text: `공격력 +${st.attack}` });
     if (st.cooldownCut) out.push({ text: `무예 기다림 −${Math.round(st.cooldownCut * 100)}%` });
   } else if (def.slot) {
-    const v = (def.stats && def.stats.defense) || 0;
-    const curDef = eq[def.slot] && s.itemDefs[eq[def.slot]];
-    const cur = (curDef && curDef.stats && curDef.stats.defense) || 0;
-    if (eq[def.slot] === def.id) out.push({ text: `방어력 ${formatNum(v)}` });
-    else cmpLine('방어력', v, cur);
+    const v = mine.defense || 0;
+    const cur = worn.defense || 0;
+    if (eq[def.slot] === def.id) out.push({ text: `방어력 ${num1(v)}` });
+    else cmpLine('방어력', v, cur, num1);
   } else if (def.use) {
     if (def.use.healFull) out.push({ text: '체력 전부 회복' });
     else if (def.use.heal) out.push({ text: `체력 ${def.use.heal} 회복` });
@@ -100,6 +103,8 @@ export function itemDesc(s, def, paint = null) {
     if (paints.length) lines.push(`대장장이가 칼에 ${paints.join('·')} 궤적을 입힐 때 쓴다.`);
     const crafts = [...new Set(s.d.recipes.crafts.filter((r) => r.items[def.id]).map((r) => s.itemDefs[r.gives].name))];
     if (crafts.length) lines.push(`${josa(crafts.join('·'), '을', '를')} 만들 때 쓴다.`);
+    const rf = s.d.recipes.refine;
+    if (rf.hides.some((h) => h.item === def.id)) lines.push('신발·토시를 다듬을 때 쓴다.');
     const quests = Object.values(s.questDefs).filter((q) => q.need && q.need[def.id] && s.quests[q.id] !== 'done');
     if (quests.length) lines.push(`의뢰 「${quests[0].name}」에 쓴다.`);
   }
@@ -123,6 +128,7 @@ export function openItemInfo(s, id, context) {
   const def = s.itemDefs[id];
   if (!def) return;
   const warn = levelWarn(s, def);
+  const plus = context.type === 'slot' ? s.equip.plus[context.slot] || 0 : context.type === 'bag' ? (s.equip.bag[context.index] || {}).plus || 0 : 0;
   const actions = [];
   if (context.type === 'bag') {
     if (def.slot) actions.push({ label: '끼기', primary: true, disabled: !!warn, onClick: () => { s.itemInfo.hide(); s.equipFromBagIndex(context.index); } });
@@ -138,8 +144,8 @@ export function openItemInfo(s, id, context) {
   }
   s.itemInfo.show({
     def,
-    kind: context.type === 'slot' ? `${kindLabel(def)} · 끼고 있음` : kindLabel(def),
-    stats: itemStats(s, def),
+    kind: `${kindLabel(def)}${plus ? ` · 다듬기 +${plus}` : ''}${context.type === 'slot' ? ' · 끼고 있음' : ''}`,
+    stats: itemStats(s, def, plus),
     warn,
     desc: itemDesc(s, def, def.slot === 'weapon' ? s.paintDef(context.type === 'slot' ? s.equip.weaponPaint : context.type === 'bag' ? (s.equip.bag[context.index] || {}).paint : '') : null),
     price: context.type === 'buy' && context.price ? `값 ${context.price}` : def.sellPrice ? `파는 값 ${s.coinsText(def.sellPrice)}` : '',

@@ -49,7 +49,7 @@ import { shadeImage } from './shade.js';
 import { preloadFx } from './fxSprite.js';
 import { EditorPanel, downloadText } from '../ui/editorPanel.js';
 import { loadSave, writeSave, loadGridEdit, writeGridEdit, clearGridEdit } from '../save/localSave.js';
-import { formatNum } from '../ui/format.js';
+import { formatNum, pct1 } from '../ui/format.js';
 import { artCrescent, artTriple, artStarBurst, ArtWhirl } from './skillArt.js';
 import { DevWatch } from './devWatch.js';
 import { createUseState, tickUse, canUse, applyUse, drinkMul, groupLeft, onDeath, withEffects } from '../core/consumables.js';
@@ -417,7 +417,7 @@ export class MapScene extends Phaser.Scene {
     const st = this.stats();
     const pa = (st.passiveAttack ? ` (+${st.passiveAttack} 패시브)` : '') + (st.extraAttack ? ` (+${st.extraAttack} 술)` : '');
     const ps = (st.passiveSpeed ? ` (+${Math.round(st.passiveSpeed * 100)}% 패시브)` : '') + (st.foodSpeed ? ` (+${Math.round(st.foodSpeed * 100)}% 음식)` : '');
-    const totals = `공격력 ${formatNum(st.attack)}${pa} · 방어력 ${formatNum(st.defense)} · 걸음 ${st.speedMul > 1 ? `+${Math.round((st.speedMul - 1) * 100)}%` : '보통'}${ps}`;
+    const totals = `공격력 ${formatNum(st.attack)}${pa} · 방어력 ${formatNum(st.defense)} · 걸음 ${st.speedMul > 1 ? `+${pct1(st.speedMul - 1)}%` : '보통'}${ps}`;
     this.bagMessage = message;
     this.equipPanel.render(this.equip, message, this.coinsText(this.equip.coins), totals, this.progress.level, this.bagCooling());
   }
@@ -652,8 +652,8 @@ export class MapScene extends Phaser.Scene {
   // 가방에서 버리기: 발 앞 바닥에 떨어짐(다시 주울 수 있음, dropLifetimeMs 뒤 사라짐)
   dropFromBag(id, n) {
     const def = this.itemDefs[id];
-    const paints = []; // 물감 바른 칼은 바닥에서도 물감 그대로
-    if (!def || !removeItem(this.equip, id, n, paints)) return;
+    const marks = []; // 물감·다듬기는 바닥에서도 그대로
+    if (!def || !removeItem(this.equip, id, n, marks)) return;
     const g = this.d.economy.groundDrops;
     const v = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[this.facing] || [0, 1];
     let x = this.pos.x + v[0] * g.dropAheadPx;
@@ -662,7 +662,7 @@ export class MapScene extends Phaser.Scene {
       x = this.pos.x;
       y = this.pos.y;
     }
-    const d = this.ground.drop(x, y, { item: id, n, paints }, g.dropLifetimeMs);
+    const d = this.ground.drop(x, y, { item: id, n, marks }, g.dropLifetimeMs);
     this.dropViews.set(d.id, new DropView(this, d, def, g, this.d.getPixelRatio(), this.cfg.shadow, `drop:${id}`, this.dropTexRes()));
     this.renderBag(`${josa(`${def.name} ${n}개`, '을', '를')} 버렸습니다`);
     this.save();
@@ -698,7 +698,7 @@ export class MapScene extends Phaser.Scene {
       x: Math.round(this.pos.x),
       y: Math.round(this.pos.y),
       facing: this.facing,
-      equipment: { equipped: { ...this.equip.equipped }, bag: this.equip.bag.map((e) => ({ ...e })), coins: this.equip.coins, weaponPaint: this.equip.weaponPaint, grants: [...(this.equip.grants || [])] },
+      equipment: { equipped: { ...this.equip.equipped }, bag: this.equip.bag.map((e) => ({ ...e })), coins: this.equip.coins, weaponPaint: this.equip.weaponPaint, plus: { ...this.equip.plus }, grants: [...(this.equip.grants || [])] },
       progress: { ...this.progress },
       skills: [...this.learned],
       skillSlots: [...this.skillSlots],
@@ -1157,7 +1157,7 @@ export class MapScene extends Phaser.Scene {
   // 낀 장비 전체 능력치 { attack, defense, speedMul } — 옷 6종 모두 무기 자세가 있어 무기 공격력 그대로(2026-10-18)
   // + 배운 패시브(docs/spec/feedback_1020.md 8), 기세가 켜져 있으면 공격력 +
   stats() {
-    return withEffects(this.d.useState, totalStats(this.equip.equipped, this.itemDefs, this.weaponDefs, this.cfg.attack.damage, this.progress.level, this.d.economy.levels, this.passive(), this.momentumMs > 0, drinkMul(this.d.useState)));
+    return withEffects(this.d.useState, totalStats(this.equip.equipped, this.itemDefs, this.weaponDefs, this.cfg.attack.damage, this.progress.level, this.d.economy.levels, this.passive(), this.momentumMs > 0, drinkMul(this.d.useState), { plus: this.equip.plus, cfg: this.d.recipes.refine }));
   }
 
   // 배운 패시브 효과 합(배운 수가 바뀔 때만 다시 셈)
@@ -1322,7 +1322,7 @@ export class MapScene extends Phaser.Scene {
         this.sfx.play('coin');
         this.pickupFeed.add('coins', d.coins, (n) => this.coinsText(n), { color: '#ffd98a', stroke: '#3a2408' });
       } else {
-        addItem(this.equip, this.itemDefs, d.item, d.n, d.paints);
+        addItem(this.equip, this.itemDefs, d.item, d.n, d.marks);
         this.sfx.play('pickup');
         const name = this.itemDefs[d.item].name;
         this.pickupFeed.add(d.item, d.n, (n) => `${name} +${n}`, { color: '#f3ead6', stroke: '#2a1c10' });

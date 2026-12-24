@@ -3,6 +3,9 @@
 // 겹치는 물건은 ×개수, 위쪽에 가진 엽전.
 import { itemIcon } from './itemIcon.js';
 
+// 다듬은 장비 이름: "가죽 토시 +2"
+export const plusName = (def, plus) => (plus ? `${def.name} +${plus}` : def.name);
+
 export class EquipmentPanel {
   // slots: [{ id, name }], itemDefs: { id: def }, onEquip(bagIndex), onUnequip(slot), canUnequip(slot)
   // decorate(el, def): 칸마다 덧붙일 것(PC 마우스 올리면 작은 창)
@@ -75,7 +78,7 @@ export class EquipmentPanel {
           b.title = `${s.name}: 레벨 ${s.level}부터`;
           return b;
         }
-        const b = this.cell(def, def ? def.name : s.name, { slot: s.id });
+        const b = this.cell(def, def ? plusName(def, state.plus[s.id]) : s.name, { slot: s.id });
         b.title = def ? `${s.name}: ${def.name}` : `${s.name}: 비어 있음`;
         if (def && !this.canUnequip(s.id)) b.classList.add('locked');
         return b;
@@ -88,7 +91,7 @@ export class EquipmentPanel {
       this.bagGrid.replaceChildren(p);
     } else {
       this.bagGrid.replaceChildren(...state.bag.map((e, i) => {
-        const b = this.cell(this.itemDefs[e.id], this.itemDefs[e.id].name, { index: String(i) }, e.n);
+        const b = this.cell(this.itemDefs[e.id], plusName(this.itemDefs[e.id], e.plus), { index: String(i) }, e.n);
         if (cooling[e.id]) {
           b.classList.add('cooling');
           const t = document.createElement('span');

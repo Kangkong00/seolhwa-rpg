@@ -49,7 +49,7 @@ ok('같은 칼 둘이면 안 바른 것부터 팔림', s.bag.filter((e) => e.id 
 const out = [];
 removeItem(s, 'wood_pine', 1, out);
 addItem(s, defs, 'wood_pine', 1, out);
-ok('버렸다 주워도 물감 그대로', out[0] === 'maple' && s.bag.at(-1).paint === 'maple');
+ok('버렸다 주워도 물감 그대로', out[0].paint === 'maple' && s.bag.at(-1).paint === 'maple');
 const old = createEquipment(defs, start, { equipped: start.equipped, bag: ['wood_oak'], coins: 5 });
 ok('물감이 없던 옛 저장', old.weaponPaint === '' && !('paint' in old.bag[0]));
 s = fresh(); s.weaponPaint = 'bear';

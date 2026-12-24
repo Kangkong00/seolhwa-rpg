@@ -2,13 +2,27 @@
 // 상태: { equipped: { weapon, outfit, head, arms, feet, wrist }, bag: [{ id, n }, ...], coins }
 // 빈 칸은 빈 문자열. 옷은 벗을 수 없음(늘 하나는 입고 있음).
 // 궤적 물감(paint.js): 손에 든 칼 것은 weaponPaint, 가방의 칼은 그 칸의 paint — 끼고 벗고 버리고 주울 때 칼을 따라감.
+// 다듬기(refine.js): 낀 신발·토시 것은 plus[칸], 가방의 것은 그 칸의 plus — 같은 방식으로 따라감. 둘을 묶어 '표시(mark)' { paint, plus }라 함.
 // 겹치는 물건(def.stack)은 가방 한 칸에 n개, 장비는 한 칸에 하나(n = 1).
 
 export const SLOTS = ['weapon', 'outfit', 'head', 'arms', 'feet', 'wrist'];
 const CANNOT_REMOVE = new Set(['outfit']);
 
-// 장비 한 칸(물감이 있을 때만 paint를 적음)
-const entry = (id, paint) => (paint ? { id, n: 1, paint } : { id, n: 1 });
+// 가방의 장비 한 칸(표시는 있을 때만 적음)
+const entry = (id, mark = null) => {
+  const e = { id, n: 1 };
+  if (mark && mark.paint) e.paint = mark.paint;
+  if (mark && mark.plus) e.plus = mark.plus;
+  return e;
+};
+const markOf = (e) => (e && (e.paint || e.plus) ? { paint: e.paint, plus: e.plus } : null);
+// 칸에 낀 것의 표시를 읽고 씀
+const wornMark = (state, slot) => ({ paint: slot === 'weapon' ? state.weaponPaint : '', plus: state.plus[slot] || 0 });
+const setWornMark = (state, slot, mark) => {
+  if (slot === 'weapon') state.weaponPaint = (mark && mark.paint) || '';
+  delete state.plus[slot];
+  if (mark && mark.plus) state.plus[slot] = mark.plus;
+};
 
 // 저장된 상태가 있으면 그것을(모르는 아이템은 빼고), 없으면 시작 상태를 복사
 export function createEquipment(itemDefs, start, saved = null) {
@@ -21,12 +35,14 @@ export function createEquipment(itemDefs, start, saved = null) {
   }
   if (!equipped.outfit) equipped.outfit = start.equipped.outfit;
   const text = (v) => (typeof v === 'string' ? v : '');
-  const state = { equipped, bag: [], coins: 0, weaponPaint: equipped.weapon ? text(src.weaponPaint) : '' };
+  const state = { equipped, bag: [], coins: 0, weaponPaint: equipped.weapon ? text(src.weaponPaint) : '', plus: {} };
+  const level = (v) => (Number.isInteger(v) && v > 0 ? v : 0);
+  for (const slot of SLOTS) if (equipped[slot] && src.plus && level(src.plus[slot])) state.plus[slot] = src.plus[slot];
   // 예전 저장은 가방이 id 목록이었음 → { id, n } 로
   for (const e of src.bag) {
     const id = typeof e === 'string' ? e : e && e.id;
     const n = typeof e === 'string' ? 1 : Math.floor(e.n || 1);
-    if (known(id) && n > 0) addItem(state, itemDefs, id, n, [text(e && e.paint)]);
+    if (known(id) && n > 0) addItem(state, itemDefs, id, n, [{ paint: text(e && e.paint), plus: level(e && e.plus) }]);
   }
   const coins = Number(src.coins ?? start.coins ?? 0);
   state.coins = Number.isFinite(coins) && coins > 0 ? Math.floor(coins) : 0;
@@ -40,8 +56,8 @@ export function createEquipment(itemDefs, start, saved = null) {
   return state;
 }
 
-// 가방에 넣기: 겹치는 물건은 있던 칸에 더함, 아니면 n개를 한 칸씩. paints: 한 자루씩 붙은 물감(있으면)
-export function addItem(state, itemDefs, id, n = 1, paints = []) {
+// 가방에 넣기: 겹치는 물건은 있던 칸에 더함, 아니면 n개를 한 칸씩. marks: 하나씩 붙은 표시(있으면)
+export function addItem(state, itemDefs, id, n = 1, marks = []) {
   const def = itemDefs[id];
   if (!def || n <= 0) return;
   if (def.stack) {
@@ -50,7 +66,7 @@ export function addItem(state, itemDefs, id, n = 1, paints = []) {
     else state.bag.push({ id, n });
     return;
   }
-  for (let i = 0; i < n; i++) state.bag.push(entry(id, paints[i]));
+  for (let i = 0; i < n; i++) state.bag.push(entry(id, marks[i]));
 }
 
 // 엽전 더하기(빼기는 음수, 0 아래로는 안 내려감)
@@ -63,15 +79,15 @@ export function countItem(state, id) {
   return state.bag.reduce((s, e) => s + (e.id === id ? e.n : 0), 0);
 }
 
-// 가방에서 n개 빼기(모자라면 아무것도 안 하고 false). 같은 칼이 여럿이면 물감 안 바른 것부터.
-// paints(배열)를 주면 뺀 칼에 붙어 있던 물감을 담아 줌(버렸다 주울 때)
-export function removeItem(state, id, n = 1, paints = null) {
+// 가방에서 n개 빼기(모자라면 아무것도 안 하고 false). 같은 장비가 여럿이면 물감·다듬기가 없는 것부터.
+// marks(배열)를 주면 뺀 것에 붙어 있던 표시를 담아 줌(버렸다 주울 때)
+export function removeItem(state, id, n = 1, marks = null) {
   if (countItem(state, id) < n) return false;
   let left = n;
-  for (const painted of [false, true]) for (let i = state.bag.length - 1; i >= 0 && left > 0; i--) {
+  for (const marked of [false, true]) for (let i = state.bag.length - 1; i >= 0 && left > 0; i--) {
     const e = state.bag[i];
-    if (e.id !== id || !!e.paint !== painted) continue;
-    if (e.paint && paints) paints.push(e.paint);
+    if (e.id !== id || !!markOf(e) !== marked) continue;
+    if (marked && marks) marks.push(markOf(e));
     const take = Math.min(e.n, left);
     e.n -= take;
     left -= take;
@@ -89,10 +105,9 @@ export function equipFromBag(state, itemDefs, index, level = Infinity) {
   if (def.level && level < def.level) return null;
   const old = state.equipped[def.slot];
   state.equipped[def.slot] = e.id;
-  const weapon = def.slot === 'weapon';
-  if (old) state.bag[index] = entry(old, weapon ? state.weaponPaint : '');
+  if (old) state.bag[index] = entry(old, wornMark(state, def.slot));
   else state.bag.splice(index, 1);
-  if (weapon) state.weaponPaint = e.paint || '';
+  setWornMark(state, def.slot, markOf(e));
   return def.slot;
 }
 
@@ -101,8 +116,8 @@ export function unequip(state, slot) {
   const id = state.equipped[slot];
   if (!id || CANNOT_REMOVE.has(slot)) return null;
   state.equipped[slot] = '';
-  state.bag.push(entry(id, slot === 'weapon' ? state.weaponPaint : ''));
-  if (slot === 'weapon') state.weaponPaint = '';
+  state.bag.push(entry(id, wornMark(state, slot)));
+  setWornMark(state, slot, null);
   return slot;
 }
 

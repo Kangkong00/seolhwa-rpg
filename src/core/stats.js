@@ -1,6 +1,7 @@
 // 능력치(임시, docs/spec/feedback_1015.md 6). 화면 코드를 참조하지 않음.
 // 공격력 = 무기 damage(맨손은 attack.damage) + 레벨 보너스, 방어력 = 옷·머리·팔 방어력 합, 걸음 = 1 + 신발 등 speed 합.
 import { damageBonus } from './progress.js';
+import { refinedStats } from './refine.js';
 
 // weaponDefs: data/weapons.json weapons를 id로, baseDamage: 맨손 데미지
 export function weaponAttack(weaponId, weaponDefs, baseDamage, level, levelsCfg) {
@@ -37,11 +38,12 @@ export function passiveSum(skills, learned) {
 // attack 공격력 +, cooldownCut 무예 기다리는 시간 −(최대 0.5)
 // passive: passiveSum() 결과(없으면 패시브 없음), momentum: 기세가 켜져 있는지.
 // attack은 패시브까지 넣은 값, passiveAttack은 그중 패시브로 오른 만큼("공격력 30 (+2 패시브)")
+// refined: 신발·토시 다듬기 { plus: { 칸: 단계 }, cfg } (없으면 본디 능력치)
 // extraMul: 술(공격력 ×, docs/spec/items_fix_1022.md) 등 그 밖의 공격력 배율
-export function totalStats(equipped, itemDefs, weaponDefs, baseDamage, level, levelsCfg, passive = null, momentum = false, extraMul = 1) {
+export function totalStats(equipped, itemDefs, weaponDefs, baseDamage, level, levelsCfg, passive = null, momentum = false, extraMul = 1, refined = null) {
   const sum = { defense: 0, speed: 0, maxHp: 0, healMul: 0, critChance: 0, attack: 0, cooldownCut: 0 };
-  for (const id of Object.values(equipped)) {
-    const s = (id && itemDefs[id] && itemDefs[id].stats) || {};
+  for (const [slot, id] of Object.entries(equipped)) {
+    const s = refined ? refinedStats(itemDefs[id], refined.plus[slot], refined.cfg) : (id && itemDefs[id] && itemDefs[id].stats) || {};
     for (const k of Object.keys(sum)) sum[k] += s[k] || 0;
   }
   const p = passive || passiveSum([], []);

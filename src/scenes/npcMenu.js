@@ -6,12 +6,15 @@ import { canLearn, learnSkill } from '../core/skills.js';
 import { questStage, acceptQuest, turnInQuest } from '../core/quests.js';
 import { countItem } from '../core/equipment.js';
 import { canPaint, applyPaint, clearPaint } from '../core/paint.js';
+import { canRefine, refine, refinedStats } from '../core/refine.js';
+import { plusName } from '../ui/equipmentPanel.js';
+import { num1, pct1 } from '../ui/format.js';
 import { maxCraft, craft } from '../core/craft.js';
 import { itemIcon, charIcon, paintIcon } from '../ui/itemIcon.js';
 import { josa } from '../ui/josa.js';
 import { openItemInfo, useText } from './itemInfoView.js';
 
-const MENU_LABEL = { buy: '사기', sell: '팔기', learn: '무예 배우기', paint: '꾸미기', craft: '만들기', talk: '대화' };
+const MENU_LABEL = { buy: '사기', sell: '팔기', learn: '무예 배우기', paint: '꾸미기', craft: '만들기', refine: '다듬기', talk: '대화' };
 
 export class NpcMenu {
   constructor(scene) {
@@ -228,6 +231,39 @@ export class NpcMenu {
         },
       },
       actions: [{ label: '돌아가기', onClick: () => this.craft() }],
+      onClose: () => this.close(),
+    });
+  }
+
+  // ---------- 다듬기: 낀 신발(갖바치)·토시(포목점)를 +1~+3(docs/spec/feedback_1104.md 3-3) ----------
+  refine(message = '') {
+    const { itemDefs, equip } = this.s;
+    const cfg = this.s.d.recipes.refine;
+    const slot = cfg.npcs[this.npc.id];
+    const what = slot === 'feet' ? '신발' : '토시';
+    const def = itemDefs[equip.equipped[slot]];
+    const plus = equip.plus[slot] || 0;
+    const c = canRefine(equip, itemDefs, slot, cfg);
+    const stat = (p) => { const st = refinedStats(def, p, cfg); return st.speed ? `걸음 +${pct1(st.speed)}%` : `방어력 ${num1(st.defense || 0)}`; };
+    this.panel.render({
+      title: `${this.npc.name} · 다듬기`,
+      text: message || (def ? `낀 ${josa(what, '을', '를')} 다듬어 드립니다. 다른 ${josa(what, '으로', '로')} 바꾸면 다듬은 것은 앞 ${what}에 남습니다.` : `다듬을 ${josa(what, '을', '를')} 먼저 끼고 오세요.`),
+      list: def ? [{
+        icon: itemIcon(def),
+        label: c.price ? `${plusName(def, plus)} → +${plus + 1}` : plusName(def, plus),
+        sub: c.price ? `${this.needText(c.price)} · ${stat(plus)} → ${stat(plus + 1)}` : `${stat(plus)} · 더 다듬을 수 없습니다`,
+        right: c.price ? '' : '끝',
+        disabled: !c.ok,
+        onClick: () => {
+          const r = refine(equip, itemDefs, slot, cfg);
+          if (!r.ok) return this.refine(`모자랍니다: ${r.reasons.join(', ')}`);
+          this.s.sfx.play('learn');
+          this.changed();
+          this.refine(`${plusName(def, plus + 1)}! 한결 나아졌습니다. (${stat(plus + 1)})`);
+        },
+      }] : [],
+      empty: `낀 ${josa(what, '이', '가')} 없습니다`,
+      actions: this.back(),
       onClose: () => this.close(),
     });
   }

@@ -16,5 +16,11 @@
     {"id": "riceball", "npc": "jumo", "gives": "food_riceball", "n": 3, "items": {"loot_rice": 3, "loot_rat_meat": 1}, "coins": 0},
     {"id": "takju", "npc": "jumo", "gives": "drink_takju", "n": 1, "items": {"loot_rice": 6}, "coins": 0},
     {"id": "sanjeok", "npc": "jumo", "gives": "food_sanjeok", "n": 1, "items": {"loot_boar_meat": 2, "loot_honey": 1}, "coins": 0}
-  ]
+  ],
+  "_refine": "신발·토시 다듬기(3-3): 낀 것을 +1~+max. perPlus = 단계마다 그 장비의 방어력·걸음에 더하는 비율, npcs = 다듬어 주는 사람과 칸, hides = 장비 레벨 구간마다 드는 가죽, count = 단계(+1·+2·+3)마다 드는 장 수, coinRate = 단계마다 드는 엽전(가게 값 × 비율, 가게에 없는 처음 장비는 baseCoins 기준)",
+  "refine": {
+    "max": 3, "perPlus": 0.05, "npcs": {"gatbachi": "feet", "clothshop": "arms"},
+    "count": [2, 4, 6], "coinRate": [0.1, 0.2, 0.3], "baseCoins": 100,
+    "hides": [{"level": 1, "item": "loot_rat_hide"}, {"level": 15, "item": "loot_snake_skin"}, {"level": 20, "item": "loot_dog_hide"}, {"level": 25, "item": "loot_raccoon_fur"}, {"level": 30, "item": "loot_fox_fur"}, {"level": 33, "item": "loot_boar_hide"}, {"level": 36, "item": "loot_bear_hide"}]
+  }
 }
