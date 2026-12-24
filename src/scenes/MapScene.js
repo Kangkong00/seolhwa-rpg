@@ -13,6 +13,8 @@ import { TRAIN_KEYS, normalizeTraining, addTraining, addTreeSwing, trainingBonus
 import { normalizeFusions, fusedDefs, goneInto } from '../core/fusion.js';
 import { fuseIcon } from '../ui/fuseIcon.js';
 import { fuseHitMods, fuseAfterHit, energyArt } from './fusedFx.js';
+import { normalizeStory } from '../core/quests.js';
+import { Story } from './story.js';
 import { killRewards, bagLuck, GroundDrops } from '../core/loot.js';
 import { Cooldowns, normalizeSlots, autoSlot } from '../core/skills.js';
 import { gradeOf, applyMastery, masteryBonus, cooldownMulWith, countsForMastery, addMasteryUse, normalizeMastery, hasMastery, masteryName, nameRank, fxStage, applyTierColors, tierColor } from '../core/mastery.js';
@@ -166,6 +168,7 @@ export class MapScene extends Phaser.Scene {
     if (!this.d.fused) this.d.fused = this.buildFused();
     if (!this.d.learned) this.d.learned = Array.isArray(save && save.skills) ? save.skills.filter((id) => this.d.fused[id] || this.d.skills.skills.some((s) => s.id === id)) : [];
     if (!this.d.quests) this.d.quests = save && save.quests && typeof save.quests === 'object' ? { ...save.quests } : {};
+    if (!this.d.story) this.d.story = normalizeStory(save && save.story); // 의뢰로 물리친 수, 본 우두머리 방
     // 쓰는 물건: 기다림 묶음·술(맵을 옮겨도 이어짐 — this.d, 저장은 안 함), 산삼 먹은 횟수·찾은 비밀(저장)
     if (!this.d.useState) this.d.useState = createUseState();
     if (this.d.sansamEaten === undefined) this.d.sansamEaten = Math.max(0, Math.floor((save && save.sansamEaten) || 0));
@@ -335,6 +338,7 @@ export class MapScene extends Phaser.Scene {
     this.prepareIconTextures();
     // 마을 사람(NPC): 이 맵에 선 사람만
     this.npcViews = [];
+    this.story = new Story(this);
     this.prepareNpcs();
     this.input.on('pointerdown', (pointer) => {
       if (this.gridOn) return;
@@ -353,6 +357,7 @@ export class MapScene extends Phaser.Scene {
     if (this.equipPanel.open) this.setBagOpen(true); // 열린 채로 맵을 옮겼으면 그대로
     Promise.all([this.refreshLook(), monsterReady]).then(() => {
       this.save();
+      this.story.entered();
       if (this.d.onReady) this.d.onReady();
     });
   }
@@ -630,6 +635,7 @@ export class MapScene extends Phaser.Scene {
       const tex = await loadNpcTexture(this, npc, canvas, this.pixelScale(), outlineFor);
       if (!this.sys.isActive() || views !== this.npcViews) return; // 그새 맵을 옮김
       views.push(new NpcView(this, npc, tex, { canvas, shadowCfg: this.cfg.shadow, pixelRatio: this.d.getPixelRatio() }));
+      this.story.refresh();
     }));
   }
 
@@ -729,6 +735,7 @@ export class MapScene extends Phaser.Scene {
       skillMastery: { ...this.d.skillMastery },
       skillsEverLearned: (this.d.everLearned = [...new Set([...this.d.everLearned, ...this.learned])]),
       quests: { ...this.quests },
+      story: this.d.story,
       sansamEaten: this.d.sansamEaten,
       grown: { ...this.d.grown },
       training: { ...this.d.training },
@@ -1290,6 +1297,7 @@ export class MapScene extends Phaser.Scene {
   // ---------- 쓰러뜨림: 경험치·전리품 ----------
   onMonsterKilled(target) {
     const def = this.monsterDefs[target.type];
+    this.story.killed(target.type);
     // 기세: 쓰러뜨리면 momentumMs 동안 공격력 +(겹치지 않고 시간만 새로)
     const pv = this.passive();
     if (pv.momentumMs) {
@@ -2083,6 +2091,7 @@ export class MapScene extends Phaser.Scene {
     this.devWatch.update(dt);
     tickUse(this.d.useState, dt);
     this.updateUseView();
+    this.story.update(dt);
     this.skillFx.update(dt, !!(this.act || this.spin || (this.swing && this.swing.mods)));
     // 관리자 창·무예창이 열려 있으면 게임 입력을 막음(docs/spec/feedback_1020.md 3)
     const modal = !!((this.d.adminPanel && this.d.adminPanel.open) || (this.d.skillPanel && this.d.skillPanel.open));

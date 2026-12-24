@@ -59,6 +59,21 @@ export class NpcView {
       .setResolution(pixelRatio * 2)
       .setDepth(1e5);
     this.labelY = labelY;
+    this.mark = null;
+    this.markOn = false;
+    this.forceShow = false;
+    this.t = 0;
+  }
+
+  // 이야기에서 찾아갈 사람 머리 위 느낌표(src/scenes/story.js). 필요한 사람 것만 만듦
+  setMark(on) {
+    this.markOn = on;
+    if (!on || this.mark) return;
+    this.mark = this.label.scene.add
+      .text(this.x, this.labelY - 12, '!', { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: '#ffd75e', stroke: '#3a2408', strokeThickness: 4 })
+      .setOrigin(0.5, 1)
+      .setResolution(this.label.style.resolution)
+      .setDepth(1e5);
   }
 
   // 그림 위쪽 빈 공간(맵 픽셀): 사람마다 키가 달라 이름표를 머리 바로 위에 두려고 첫 불투명 줄을 찾음
@@ -87,7 +102,9 @@ export class NpcView {
   // 매 프레임: 레벨에 따라 보이기(minLevel), 오가기(wander). paused면 제자리(창이 열려 있을 때)
   update(dt, level, paused = false) {
     const n = this.npc;
-    const show = !n.minLevel || level >= n.minLevel;
+    const show = !n.minLevel || level >= n.minLevel || this.forceShow;
+    this.t += dt;
+    if (this.mark) this.mark.setVisible(show && this.markOn).setPosition(this.x, this.labelY - 11 - Math.abs(Math.sin(this.t / 420)) * 4);
     if (show !== this.visible) {
       this.visible = show;
       for (const o of [this.sprite, this.shadow, this.label]) if (o) o.setVisible(show);

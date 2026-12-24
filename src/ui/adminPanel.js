@@ -6,7 +6,7 @@ import { addItem, addCoins, equipFromBag } from '../core/equipment.js';
 import { gradeOf, setMasteryGrade, hasMastery } from '../core/mastery.js';
 import { maxLevel } from '../core/progress.js';
 import { grantSkill } from '../core/skills.js';
-import { resetQuests } from '../core/quests.js';
+import { resetQuests, acceptQuest } from '../core/quests.js';
 import { clearSave, listGridEdits, clearAllGridEdits } from '../save/localSave.js';
 import { itemIcon } from './itemIcon.js';
 import { josa } from './josa.js';
@@ -445,9 +445,24 @@ export class AdminPanel {
       this.btn('예전', () => setPad('rows', '단추 배치: 예전 줄(비교용, 저장 안 됨)'), isPad ? '' : 'on')));
     body.appendChild(el('div', 'ad-group', '기타'));
     body.appendChild(this.row('의뢰', this.btn('처음부터', () => {
-      resetQuests(s.quests);
+      resetQuests(s.quests, s.d.story);
+      s.story.refresh();
       s.save();
       this.note('의뢰를 모두 처음으로 돌렸습니다');
+    }), this.btn('지금 할 일 이루기', () => {
+      // 이야기만 빨리 보기: 지금 의뢰를 맡고 필요한 것을 채움(드리기·알리기는 직접)
+      const q = s.story.quest;
+      if (!q) return this.note('1장 의뢰를 모두 마쳤습니다');
+      if (q.instant) return this.note(s.story.trackText());
+      acceptQuest(q, s.quests);
+      for (const [id, n] of Object.entries(q.need || {})) addItem(s.equip, s.itemDefs, id, n);
+      if (q.kill) {
+        s.d.story.kills[q.id] = { ...q.kill };
+        if (q.clue) s.story.say(q.clue);
+      }
+      s.story.refresh();
+      s.save();
+      this.note(`「${q.name}」 → ${s.story.trackText()}`);
     })));
     body.appendChild(this.row('격자 편집', this.btn('열기', () => {
       this.close();

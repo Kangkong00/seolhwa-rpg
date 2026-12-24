@@ -457,6 +457,51 @@ html, body {
   color: rgba(243, 234, 214, 0.55);
 }
 
+.st-quest {
+  margin-top: 5px;
+  padding-top: 4px;
+  border-top: 1px solid rgba(243, 234, 214, 0.18);
+  font-size: 11px;
+  line-height: 1.25;
+  color: #ffd98a;
+}
+
+.st-quest::before {
+  content: '▸ ';
+}
+
+/* 우두머리 방·단서 글: 화면 아래 가운데(조이스틱과 단추 사이), 누르기를 막지 않음 */
+#story-line {
+  position: fixed;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom) + 18px);
+  transform: translateX(-50%);
+  z-index: 15;
+  width: min(48vw, 460px);
+  padding: 9px 20px;
+  box-sizing: border-box;
+  font: 16px/1.45 'AppleMyungjo', 'Nanum Myeongjo', serif;
+  text-align: center;
+  word-break: keep-all;
+  color: #f7ecd2;
+  text-shadow: 0 1px 3px #000;
+  background: linear-gradient(90deg, rgba(8, 7, 10, 0), rgba(8, 7, 10, 0.78) 18%, rgba(8, 7, 10, 0.78) 82%, rgba(8, 7, 10, 0));
+  opacity: 0;
+  transition: opacity 0.45s ease;
+  pointer-events: none;
+}
+
+#story-line.show {
+  opacity: 1;
+}
+
+#legend .lg-sub {
+  font-size: clamp(18px, 6vh, 32px);
+  color: #e9dcc0;
+  opacity: 0;
+  animation: lg-rise 1.3s ease 1.2s forwards;
+}
+
 .st-top {
   display: flex;
   justify-content: space-between;

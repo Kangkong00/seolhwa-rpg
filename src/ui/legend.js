@@ -11,7 +11,7 @@ export function legendSeen() {
   }
 }
 
-function markSeen() {
+export function markLegendSeen() {
   try {
     window.localStorage.setItem(SEEN_KEY, '1');
   } catch {
@@ -65,6 +65,8 @@ function makePainter(canvas) {
     if (scene === 'fade') return i === 0 || since < 0.9 + (TREES.length - 1 - i) * 0.55 ? 1 : 0;
     if (scene === 'last') return i === 0 ? 0.42 + 0.2 * Math.sin(clock * 9) * Math.sin(clock * 3.1) - (Math.sin(clock * 1.7) > 0.86 ? 0.3 : 0) : 0;
     if (scene === 'title') return since > i * 0.12 ? 1 : 0;
+    if (scene === 'solo') return i === 0 ? 1 : 0; // 장 마무리: 우리 마을 나무만
+    if (scene === 'second') return i === 0 ? 1 : i === 1 && since > 1 ? 0.3 + 0.22 * Math.sin(clock * 5) * Math.sin(clock * 1.9) : 0; // 다음 고을 나무가 깜빡임
     return 0;
   };
 
@@ -261,7 +263,6 @@ export function playLegend(cfg, { onDone = () => {} } = {}) {
     if (ended) return;
     ended = true;
     clearTimeout(timer);
-    markSeen();
     window.removeEventListener('keydown', onKey, true);
     window.removeEventListener('resize', painter.resize);
     root.classList.add('leave');
@@ -278,13 +279,19 @@ export function playLegend(cfg, { onDone = () => {} } = {}) {
   };
   const title = () => {
     page = cfg.pages.length;
-    painter.setScene('title');
+    painter.setScene(cfg.titleScene || 'title');
     clearTimeout(timer);
     root.classList.remove('full');
     root.classList.add('title');
     const t = document.createElement('h1');
     t.textContent = cfg.title;
     text.replaceChildren(t);
+    if (cfg.sub) {
+      const s = document.createElement('div');
+      s.className = 'lg-sub';
+      s.textContent = cfg.sub;
+      text.appendChild(s);
+    }
     timer = setTimeout(end, cfg.titleMs);
   };
   const next = () => {

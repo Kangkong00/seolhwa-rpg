@@ -1,7 +1,7 @@
 // 시작점: 데이터 파일을 읽고 Phaser 게임을 만듦.
 import { MapScene } from './scenes/MapScene.js';
 import { loadSave } from './save/localSave.js';
-import { legendSeen, playLegend } from './ui/legend.js';
+import { legendSeen, markLegendSeen, playLegend } from './ui/legend.js';
 import { Joystick } from './ui/joystick.js';
 import { MoveInput } from './ui/input.js';
 import { SoundPlayer } from './audio/sound.js';
@@ -39,7 +39,7 @@ async function boot() {
   lockPageGestures();
   const loading = document.getElementById('loading');
 
-  const [game, outfits, monsters, weapons, sounds, items, economy, skills, npcs, quests, recipes, fusion, musicCfg, legend] = await Promise.all([
+  const [game, outfits, monsters, weapons, sounds, items, economy, skills, npcs, quests, recipes, fusion, musicCfg, legend, storyData] = await Promise.all([
     fetchJson('data/game.json'),
     fetchJson('data/outfits.json'),
     fetchJson('data/monsters.json'),
@@ -54,6 +54,7 @@ async function boot() {
     fetchJson('data/fusion.json'),
     fetchJson('data/music.json'),
     fetchJson('data/legend.json'),
+    fetchJson('data/story.json'),
   ]);
   setSlotCount(game.skillSlots); // 무예 칸 수
   // 머리 장비 위치(옷·자세별, 모자 종류와 무관)
@@ -185,12 +186,14 @@ async function boot() {
 
   // 첫 화면 전설(docs/spec/story.md 2): 이 기기에서 처음 한 번, 성황당 「돌 얹기」로 다시.
   // 떠 있는 동안 게임은 멈춤(던전에서 저장한 사람이 맞지 않게). 주소에 ?nolegend를 붙이면 건너뜀(시험용)
-  const showLegend = () => {
+  // 장 마무리(data/story.json endings)도 같은 화면을 씀: 바꿀 것만 넘김
+  const showLegend = (ending = null) => {
     const scene = phaserGame.scene.getScene('map');
     scene.scene.pause();
     music.play(legend.music);
-    playLegend(legend, {
+    playLegend({ ...legend, ...ending }, {
       onDone: () => {
+        if (!ending) markLegendSeen();
         scene.scene.resume();
         music.setMap(scene.d.mapId);
       },
@@ -209,6 +212,7 @@ async function boot() {
     skills,
     npcs,
     questsData: quests,
+    storyData,
     recipes,
     fusion,
     sfx,

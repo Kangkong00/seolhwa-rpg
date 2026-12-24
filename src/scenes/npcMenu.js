@@ -3,7 +3,7 @@
 import { buyFromShop, sellToShop, shopBuysItem, goodsPrice, maxAffordable } from '../core/shop.js';
 import { levelOk } from '../core/stats.js';
 import { canLearn, learnSkill } from '../core/skills.js';
-import { questStage, acceptQuest, turnInQuest } from '../core/quests.js';
+import { questStage, questCount, acceptQuest, turnInQuest } from '../core/quests.js';
 import { countItem } from '../core/equipment.js';
 import { canPaint, applyPaint, clearPaint } from '../core/paint.js';
 import { canRefine, refine, refinedStats } from '../core/refine.js';
@@ -35,7 +35,13 @@ export class NpcMenu {
 
   open(npc) {
     this.npc = npc;
-    this.home(npc.greeting);
+    this.home(this.greeting());
+  }
+
+  // 첫인사(이야기 진행에 따라 바뀜, data/story.json npcs)
+  greeting() {
+    const t = this.s.story.npcTalk(this.npc.id);
+    return (t && t.greeting) || this.npc.greeting;
   }
 
   close() {
@@ -58,7 +64,7 @@ export class NpcMenu {
   }
 
   back(extra = []) {
-    return [...extra, { label: '돌아가기', onClick: () => this.home(this.npc.greeting) }];
+    return [...extra, { label: '돌아가기', onClick: () => this.home(this.greeting()) }];
   }
 
   // ---------- 사기 ----------
@@ -438,38 +444,55 @@ export class NpcMenu {
   // ---------- 대화 (의뢰가 있으면 의뢰) ----------
   // 성황당 돌무더기에 돌 얹기 = 첫 화면 전설 다시 보기(docs/spec/story.md 2)
   legend() {
-    this.home(this.npc.greeting);
+    this.home(this.greeting());
     this.s.d.showLegend();
   }
 
   talk() {
-    const q = this.npc.quest && this.s.questDefs[this.npc.quest];
-    if (q) return this.questTalk(q);
-    const lines = this.npc.lines || [];
+    const q = this.s.story.quest;
+    if (q && q.giver === this.npc.id) return this.questTalk(q);
+    const t = this.s.story.npcTalk(this.npc.id);
+    const lines = (t && t.lines) || this.npc.lines || [];
     const i = this.lineIndex[this.npc.id] || 0;
     this.lineIndex[this.npc.id] = i + 1;
     this.panel.render({
       title: this.npc.name,
-      text: lines.length ? lines[i % lines.length] : this.npc.greeting,
+      text: lines.length ? lines[i % lines.length] : this.greeting(),
       actions: this.back([{ label: '더 듣기', onClick: () => this.talk(), primary: true }]),
       onClose: () => this.close(),
     });
   }
 
+  finishQuest(q) {
+    const { equip, itemDefs, quests } = this.s;
+    const r = turnInQuest(q, quests, equip, itemDefs, this.s.cfg.testBoost, this.s.d.story.kills);
+    if (!r) return this.questTalk(q);
+    this.s.sfx.play('learn');
+    if (r.exp) this.s.gainExp(r.exp); // 주인공 머리 위에 "+N 경험"
+    this.changed();
+    const got = [r.coins ? this.coins(r.coins) : '', r.exp ? `경험치 ${r.exp}` : '', ...Object.entries(r.items || {}).map(([id, n]) => `${itemDefs[id].name} ${n}개`)].filter(Boolean).join(', ');
+    this.questTalk(q, `${q.done}\n\n(「${q.name}」 마침 · 받은 것: ${got})`); // 알림으로 띄우면 말을 가림
+    this.s.story.finished(q);
+  }
+
   questTalk(q, notice = '') {
     const { equip, itemDefs, quests } = this.s;
-    const stage = questStage(q, quests, equip);
-    const needId = Object.keys(q.need || {})[0];
-    const fill = (t) => t.replace('{have}', String(needId ? countItem(equip, needId) : 0)).replace('{need}', String(needId ? q.need[needId] : 0));
+    const kills = this.s.d.story.kills;
+    const stage = questStage(q, quests, equip, kills);
+    const n = questCount(q, equip, kills);
+    const fill = (t) => t.replace('{have}', String(n.have)).replace('{need}', String(n.need));
     const view = { title: this.npc.name, onClose: () => this.close() };
     if (stage === 'offer') {
-      view.text = q.offer;
+      // 권하는 레벨은 모자랄 때만 알림(막지는 않음)
+      view.text = q.offer + (q.level > this.s.progress.level ? `\n\n(레벨 ${q.level}쯤이면 할 만합니다)` : '');
       view.actions = this.back([{
         label: q.accept,
         primary: true,
         onClick: () => {
           acceptQuest(q, quests);
+          if (q.instant) return this.finishQuest(q);
           this.changed();
+          this.s.story.refresh();
           this.questTalk(q);
         },
       }]);
@@ -481,16 +504,7 @@ export class NpcMenu {
       view.actions = this.back([{
         label: q.turnIn,
         primary: true,
-        onClick: () => {
-          const r = turnInQuest(q, quests, equip, itemDefs, this.s.cfg.testBoost);
-          if (!r) return this.questTalk(q);
-          this.s.sfx.play('learn');
-          if (r.exp) this.s.gainExp(r.exp); // 주인공 머리 위에 "+N 경험"
-          this.changed();
-          const got = [r.coins ? this.coins(r.coins) : '', r.exp ? `경험치 ${r.exp}` : '', ...Object.entries(r.items || {}).map(([id, n]) => `${itemDefs[id].name} ${n}개`)].filter(Boolean).join(', ');
-          this.s.toast.show(`의뢰 「${q.name}」 마침 · ${got}`);
-          this.questTalk(q, q.done);
-        },
+        onClick: () => this.finishQuest(q),
       }]);
     } else {
       view.text = notice || q.after;
