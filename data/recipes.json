@@ -1,0 +1,11 @@
+{
+  "_설명": "만들기(조합, docs/spec/feedback_1104.md 3). 모두 임시값. 실패 없음. paints = 궤적 물감(3-1, 대장장이 「꾸미기」): 손에 든 칼 한 자루에 하나, 다시 바르면 덮어씀. 능력치는 그대로이고 보이는 것만 바뀜. items = 드는 재료, coins = 드는 엽전(지금 0), mark = 그림이 오기 전 글자 아이콘, color = 궤적·베인 자국 색, edge = 궤적 테두리 색(없으면 테두리 없음), particles = 칼끝을 따라 흩날리는 것(ink 먹물·silver 은가루·maple 단풍잎·foxfire 여우불, 없으면 안 날림), pattern = 궤적 무늬(tiger 범 무늬), whiten = 궤적에 흰빛을 섞는 정도·glow = 빛 겹 진하기(없으면 weapons.json trail 값, 진한 색은 낮춰야 제 색이 남). 무기 고유 흩날림(구름·꽃잎 등)은 물감 것으로 바뀌고, 칠성검의 일곱 별과 맞힘 연출은 그대로",
+  "paints": [
+    {"id": "ink", "name": "먹빛", "mark": "墨", "color": "#6b1424", "particles": "ink", "whiten": 0.08, "glow": 0, "items": {"loot_snake_fang": 2, "loot_serpent_scale": 1}, "coins": 0, "desc": "검붉은 먹물이 번지는 궤적"},
+    {"id": "silver", "name": "은가루", "mark": "銀", "color": "#dfe8f2", "particles": "silver", "items": {"loot_pebble": 5}, "coins": 0, "desc": "은빛 반짝이가 흩날리는 궤적"},
+    {"id": "maple", "name": "단풍", "mark": "楓", "color": "#e0552b", "particles": "maple", "whiten": 0.18, "glow": 0.3, "items": {"loot_raccoon_fur": 2, "loot_raccoon_tail": 1}, "coins": 0, "desc": "붉은 단풍잎이 따라 흩날리는 궤적"},
+    {"id": "foxfire", "name": "여우불", "mark": "狐", "color": "#3f8dff", "particles": "foxfire", "whiten": 0.22, "glow": 0.55, "items": {"loot_fox_fur": 2, "loot_foxfire_bead": 1}, "coins": 0, "desc": "푸른 불꽃 꼬리가 이는 궤적"},
+    {"id": "bear", "name": "흑웅", "mark": "熊", "color": "#1f1c1c", "edge": "#ffd34d", "whiten": 0.05, "glow": 0, "items": {"loot_bear_hide": 2, "loot_bear_claw": 1}, "coins": 0, "desc": "검은 궤적에 금빛 테두리"},
+    {"id": "tiger", "name": "산군", "mark": "虎", "color": "#fff6e4", "pattern": "tiger", "items": {"loot_wolf_fang": 3, "loot_tiger_hide": 1}, "coins": 0, "desc": "흰빛 궤적에 범 무늬 줄"}
+  ]
+}

@@ -37,7 +37,7 @@ async function boot() {
   lockPageGestures();
   const loading = document.getElementById('loading');
 
-  const [game, outfits, monsters, weapons, sounds, items, economy, skills, npcs, quests] = await Promise.all([
+  const [game, outfits, monsters, weapons, sounds, items, economy, skills, npcs, quests, recipes] = await Promise.all([
     fetchJson('data/game.json'),
     fetchJson('data/outfits.json'),
     fetchJson('data/monsters.json'),
@@ -48,6 +48,7 @@ async function boot() {
     fetchJson('data/skills.json'),
     fetchJson('data/npcs.json'),
     fetchJson('data/quests.json'),
+    fetchJson('data/recipes.json'),
   ]);
   setSlotCount(game.skillSlots); // 무예 칸 수
   // 머리 장비 위치(옷·자세별, 모자 종류와 무관)
@@ -187,6 +188,7 @@ async function boot() {
     skills,
     npcs,
     questsData: quests,
+    recipes,
     sfx,
     mapId,
     mapJson,

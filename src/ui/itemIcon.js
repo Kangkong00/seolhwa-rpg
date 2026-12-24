@@ -25,3 +25,13 @@ export function charIcon(ch) {
   t.textContent = ch;
   return t;
 }
+
+// 궤적 물감: 물감 색 바탕에 한자(그림이 오기 전)
+export function paintIcon(p) {
+  const t = charIcon(p.mark);
+  t.style.background = p.color;
+  t.style.color = p.pattern || p.id === 'silver' ? '#2a1c10' : '#fff';
+  if (p.edge) t.style.border = `2px solid ${p.edge}`;
+  if (p.pattern === 'tiger') t.style.background = `repeating-linear-gradient(115deg, ${p.color} 0 7px, #b9a892 7px 9px)`;
+  return t;
+}

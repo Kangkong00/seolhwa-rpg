@@ -72,8 +72,9 @@ export function itemStats(s, def) {
 }
 
 // 설명 줄들: desc가 있으면 그것, 전리품은 쓰임을 자동으로
-export function itemDesc(s, def) {
+export function itemDesc(s, def, paint = null) {
   const lines = [];
+  if (paint) lines.push(`궤적: ${paint.name} (${paint.desc})`);
   if (def.desc) lines.push(def.desc);
   const ut = useText(def);
   if (ut) lines.push(ut);
@@ -87,6 +88,8 @@ export function itemDesc(s, def) {
     if (skills.length) lines.push(`무예(${skills.join('·')})를 배울 때 쓴다.`);
     const goods = Object.values(s.itemDefs).filter((g) => g.shopPrice && g.shopPrice.items && g.shopPrice.items[def.id]).map((g) => g.name);
     if (goods.length) lines.push(`${josa(goods.join('·'), '을', '를')} 살 때 쓴다.`);
+    const paints = s.d.recipes.paints.filter((p) => p.items[def.id]).map((p) => p.name);
+    if (paints.length) lines.push(`대장장이가 칼에 ${paints.join('·')} 궤적을 입힐 때 쓴다.`);
     const quests = Object.values(s.questDefs).filter((q) => q.need && q.need[def.id] && s.quests[q.id] !== 'done');
     if (quests.length) lines.push(`의뢰 「${quests[0].name}」에 쓴다.`);
   }
@@ -128,7 +131,7 @@ export function openItemInfo(s, id, context) {
     kind: context.type === 'slot' ? `${kindLabel(def)} · 끼고 있음` : kindLabel(def),
     stats: itemStats(s, def),
     warn,
-    desc: itemDesc(s, def),
+    desc: itemDesc(s, def, def.slot === 'weapon' ? s.paintDef(context.type === 'slot' ? s.equip.weaponPaint : context.type === 'bag' ? (s.equip.bag[context.index] || {}).paint : '') : null),
     price: context.type === 'buy' && context.price ? `값 ${context.price}` : def.sellPrice ? `파는 값 ${s.coinsText(def.sellPrice)}` : '',
     actions,
   });

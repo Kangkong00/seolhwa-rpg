@@ -130,11 +130,47 @@ function starDot(scene, x, y, size, color, ms, depth = TOP) {
 }
 
 // 휘두를 때 칼끝을 따라 뿌리는 알갱이 하나(kind: cloud·petal·flame·dust·star)
+// 단풍잎 윤곽(폭 약 10px, x·y 번갈아): 가운데 큰 갈래, 옆 두 갈래씩, 아래 잎자루
+const MAPLE = [5, 0, 6.2, 3, 8.6, 1.8, 8, 4.4, 10.4, 5, 7.4, 7.2, 7.8, 8.8, 5.5, 8.4, 5.3, 11, 4.7, 11, 4.5, 8.4, 2.2, 8.8, 2.6, 7.2, -0.4, 5, 2, 4.4, 1.4, 1.8, 3.8, 3];
+
+// 궤적 물감 흩날림(docs/spec/feedback_1104.md 3-1). 한 번 부르면 한두 알
+const PAINT = {
+  // 먹빛: 검붉은 먹 방울이 번지며 흘러내림(보통 섞기 — 어둡게)
+  ink(scene, x, y) {
+    for (const [r, c, a] of [[rnd(3, 5.5), '#3a0a14', 0.7], [rnd(1.5, 2.5), '#8c1a2e', 0.9]]) {
+      const d = scene.add.ellipse(x + rnd(-3, 3), y + rnd(-3, 3), r * 2, r * 1.7, hex(c), a).setDepth(TOP - 1);
+      scene.tweens.add({ targets: d, y: d.y + rnd(5, 14), scaleX: rnd(1.3, 2), scaleY: rnd(1.6, 2.4), alpha: 0, duration: rnd(420, 680), ease: 'Quad.easeOut', onComplete: () => d.destroy() });
+    }
+  },
+  // 은가루: 작은 별과 가루가 흩어지며 반짝
+  silver(scene, x, y) {
+    starDot(scene, x + rnd(-5, 5), y + rnd(-5, 5), rnd(2.5, 5), Math.random() < 0.6 ? '#ffffff' : '#c9dcf2', rnd(360, 620));
+    const d = scene.add.circle(x, y, rnd(0.8, 1.6), 0xeef4ff, 0.95).setDepth(TOP - 1).setBlendMode(Phaser.BlendModes.ADD);
+    scene.tweens.add({ targets: d, x: x + rnd(-16, 16), y: y + rnd(2, 18), alpha: 0, duration: rnd(450, 750), ease: 'Sine.easeOut', onComplete: () => d.destroy() });
+  },
+  // 단풍: 다섯 갈래 잎이 빙글 돌며 떨어짐
+  maple(scene, x, y) {
+    const c = ['#d8341f', '#e8652a', '#f0a02e'][Math.floor(Math.random() * 3)];
+    const k = rnd(0.7, 1.15);
+    const d = scene.add.polygon(x, y, MAPLE.map((v) => v * k), hex(c), 0.95).setDepth(TOP - 1).setAngle(rnd(0, 360));
+    scene.tweens.add({ targets: d, x: x + rnd(-18, 18), y: y + rnd(12, 26), angle: d.angle + rnd(-260, 260), scaleX: rnd(0.3, 0.9), duration: rnd(700, 1000), ease: 'Sine.easeInOut', onComplete: () => d.destroy() });
+    scene.tweens.add({ targets: d, alpha: 0, delay: 450, duration: 250 });
+  },
+  // 여우불: 푸른 불꽃이 위로 길게 타오름(속은 희게)
+  foxfire(scene, x, y) {
+    for (const [r, c, a, up] of [[rnd(3.5, 5.5), '#1f6bff', 0.7, 20], [rnd(1.6, 2.4), '#d6ecff', 0.95, 13]]) {
+      const d = scene.add.ellipse(x + rnd(-2, 2), y, r * 1.7, r * 2.4, hex(c), a).setDepth(TOP - 1); // 보통 섞기 — 밝은 모래 바닥에서도 푸르게
+      scene.tweens.add({ targets: d, y: y - up * rnd(0.7, 1.2), scaleX: 0.15, scaleY: 1.3, alpha: 0, duration: rnd(320, 520), ease: 'Sine.easeOut', onComplete: () => d.destroy() });
+    }
+  },
+};
+
 export function trailParticle(scene, x, y, kind, color) {
   if (kind === 'star') {
     starDot(scene, x + rnd(-3, 3), y + rnd(-3, 3), rnd(3, 5), Math.random() < 0.5 ? '#ffffff' : '#9fc4ff', 420);
     return;
   }
+  if (PAINT[kind]) return PAINT[kind](scene, x, y);
   const spec = {
     cloud: { c: '#ffffff', r: [3, 5], a: 0.55, ms: 600, dy: -8, grow: 2.2, add: false },
     petal: { c: '#ffc4dc', r: [2, 3], a: 0.9, ms: 800, dy: 12, grow: 1, add: false },

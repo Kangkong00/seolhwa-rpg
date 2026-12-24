@@ -5,11 +5,12 @@ import { levelOk } from '../core/stats.js';
 import { canLearn, learnSkill } from '../core/skills.js';
 import { questStage, acceptQuest, turnInQuest } from '../core/quests.js';
 import { countItem } from '../core/equipment.js';
-import { itemIcon, charIcon } from '../ui/itemIcon.js';
+import { canPaint, applyPaint, clearPaint } from '../core/paint.js';
+import { itemIcon, charIcon, paintIcon } from '../ui/itemIcon.js';
 import { josa } from '../ui/josa.js';
 import { openItemInfo, useText } from './itemInfoView.js';
 
-const MENU_LABEL = { buy: '사기', sell: '팔기', learn: '무예 배우기', talk: '대화' };
+const MENU_LABEL = { buy: '사기', sell: '팔기', learn: '무예 배우기', paint: '꾸미기', talk: '대화' };
 
 export class NpcMenu {
   constructor(scene) {
@@ -182,6 +183,80 @@ export class NpcMenu {
       actions: [{ label: '돌아가기', onClick: () => this.sell() }],
       onClose: () => this.close(),
     });
+  }
+
+  // ---------- 꾸미기: 궤적 물감(docs/spec/feedback_1104.md 3-1) ----------
+  // 손에 든 칼에 바름. 목록 → 한 번 묻기(재료가 사라지므로) → 바름
+  paint(message = '') {
+    const { itemDefs, equip } = this.s;
+    const w = itemDefs[equip.equipped.weapon];
+    const now = this.s.paintDef(equip.weaponPaint);
+    const text = !w ? '꾸밀 칼을 먼저 손에 들고 오게.' : `손에 든 칼: ${w.name} · 궤적: ${now ? now.name : '본디 그대로'}`;
+    const extra = now ? [{ label: '물감 지우기', onClick: () => this.paintClear(w, now) }] : [];
+    this.panel.render({
+      title: `${this.npc.name} · 꾸미기`,
+      text: message || text,
+      list: this.s.d.recipes.paints.map((p) => {
+        const c = canPaint(equip, itemDefs, p);
+        const on = !!w && now === p;
+        return {
+          icon: paintIcon(p),
+          label: `${p.name} 궤적`,
+          sub: `${this.needText(p)} · ${p.desc}`,
+          right: on ? '바름' : '',
+          disabled: !c.ok,
+          onClick: () => this.paintAsk(w, now, p),
+        };
+      }),
+      actions: this.back(extra),
+      onClose: () => this.close(),
+    });
+  }
+
+  // 재료마다 가진 것/드는 것: "물뱀 독니 1/2 + 구렁이 비늘 0/1"
+  needText(p) {
+    const parts = Object.entries(p.items).map(([id, n]) => `${this.s.itemDefs[id].name} ${countItem(this.s.equip, id)}/${n}`);
+    if (p.coins) parts.unshift(this.coins(p.coins));
+    return parts.join(' + ');
+  }
+
+  paintAsk(w, now, p) {
+    this.panel.render({
+      title: `${this.npc.name} · 꾸미기`,
+      text: `${w.name}에 ${p.name} 물감을 바를까? ${p.desc}. 드는 것: ${this.priceText({ coins: p.coins || 0, items: p.items })}${now ? ` — 지금 바른 ${now.name} 물감은 사라지네.` : ''}`,
+      actions: [
+        {
+          label: '바르기',
+          primary: true,
+          onClick: () => {
+            const r = applyPaint(this.s.equip, this.s.itemDefs, p);
+            if (!r.ok) return this.paint(`모자라네: ${r.reasons.join(', ')}`);
+            this.painted();
+            this.paint(`${w.name}에 ${p.name} 물감을 먹였네. 한번 휘둘러 보게!`);
+          },
+        },
+        { label: '돌아가기', onClick: () => this.paint() },
+      ],
+      onClose: () => this.close(),
+    });
+  }
+
+  paintClear(w, now) {
+    this.panel.render({
+      title: `${this.npc.name} · 꾸미기`,
+      text: `${w.name}의 ${now.name} 물감을 지울까? 재료는 돌려줄 수 없네.`,
+      actions: [
+        { label: '지우기', primary: true, onClick: () => { clearPaint(this.s.equip); this.painted(); this.paint(`${w.name}, 본디 궤적으로 돌려놓았네.`); } },
+        { label: '돌아가기', onClick: () => this.paint() },
+      ],
+      onClose: () => this.close(),
+    });
+  }
+
+  painted() {
+    this.s.sfx.play('learn');
+    this.s.setWeapon(this.s.equip.equipped.weapon);
+    this.changed();
   }
 
   // ---------- 무예 배우기 ----------

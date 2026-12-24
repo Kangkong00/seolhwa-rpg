@@ -272,6 +272,19 @@ export class AdminPanel {
       s.save();
       this.note(`가방을 비웠습니다(${n}칸, 낀 것은 그대로)`);
     }, this.confirmEmpty ? 'ad-danger on' : 'ad-danger')));
+    // 궤적 물감(docs/spec/feedback_1104.md 3-1): 손에 든 칼에 재료 없이 바로
+    const paints = [null, ...s.d.recipes.paints];
+    const at = Math.max(0, paints.findIndex((p) => p && p.id === s.equip.weaponPaint));
+    const setPaint = (d) => {
+      if (!s.equip.equipped.weapon) return this.note('손에 든 칼이 없습니다');
+      const p = paints[(at + d + paints.length) % paints.length];
+      s.equip.weaponPaint = p ? p.id : '';
+      s.setWeapon(s.equip.equipped.weapon);
+      s.save();
+      this.note(`궤적: ${p ? p.name : '본디 그대로'}`);
+      this.render();
+    };
+    body.appendChild(this.row('궤적 물감 (손에 든 칼)', this.btn('◀', () => setPaint(-1)), el('span', 'ad-value', paints[at] ? paints[at].name : '없음'), this.btn('▶', () => setPaint(1))));
     body.appendChild(el('div', 'ad-help', '누르면 고른 수량만큼 가방에. 장비는 1개씩. "끼기"는 레벨 제한 없이 바로 낌.'));
     const defs = s.d.items.items;
     for (const g of GROUPS) {

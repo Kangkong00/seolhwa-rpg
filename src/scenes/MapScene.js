@@ -36,6 +36,7 @@ import { MonsterView, loadMonsterTextures } from './MonsterView.js';
 import { preloadMapObjects, createMapObjects, OcclusionGhost, OcclusionFade } from './mapObjects.js';
 import { PortalFx } from './portalFx.js';
 import { showDamage } from './damageText.js';
+import { paintedWeapon } from '../core/paint.js';
 import { hitStar, slashMark, weaponHitFx, trailParticle, sevenStar } from './impactFx.js';
 import { AttackButton } from '../ui/attackButton.js';
 import { GridOverlay } from './gridOverlay.js';
@@ -594,11 +595,13 @@ export class MapScene extends Phaser.Scene {
     if (!list.length) return;
     const canvas = this.d.npcs.imageCanvas;
     const outlineFor = (sc) => this.outlineFor(sc, canvas.displayHeight, canvas.refHeight);
-    for (const npc of list) {
+    // 그림을 한꺼번에 받고, 받는 대로 세움(한 명씩 기다리면 마지막 사람이 한참 뒤에 나타남)
+    const views = this.npcViews;
+    await Promise.all(list.map(async (npc) => {
       const tex = await loadNpcTexture(this, npc, canvas, this.pixelScale(), outlineFor);
-      if (!this.sys.isActive()) return;
-      this.npcViews.push(new NpcView(this, npc, tex, { canvas, shadowCfg: this.cfg.shadow, pixelRatio: this.d.getPixelRatio() }));
-    }
+      if (!this.sys.isActive() || views !== this.npcViews) return; // 그새 맵을 옮김
+      views.push(new NpcView(this, npc, tex, { canvas, shadowCfg: this.cfg.shadow, pixelRatio: this.d.getPixelRatio() }));
+    }));
   }
 
 
@@ -643,7 +646,8 @@ export class MapScene extends Phaser.Scene {
   // 가방에서 버리기: 발 앞 바닥에 떨어짐(다시 주울 수 있음, dropLifetimeMs 뒤 사라짐)
   dropFromBag(id, n) {
     const def = this.itemDefs[id];
-    if (!def || !removeItem(this.equip, id, n)) return;
+    const paints = []; // 물감 바른 칼은 바닥에서도 물감 그대로
+    if (!def || !removeItem(this.equip, id, n, paints)) return;
     const g = this.d.economy.groundDrops;
     const v = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[this.facing] || [0, 1];
     let x = this.pos.x + v[0] * g.dropAheadPx;
@@ -652,7 +656,7 @@ export class MapScene extends Phaser.Scene {
       x = this.pos.x;
       y = this.pos.y;
     }
-    const d = this.ground.drop(x, y, { item: id, n }, g.dropLifetimeMs);
+    const d = this.ground.drop(x, y, { item: id, n, paints }, g.dropLifetimeMs);
     this.dropViews.set(d.id, new DropView(this, d, def, g, this.d.getPixelRatio(), this.cfg.shadow, `drop:${id}`, this.dropTexRes()));
     this.renderBag(`${josa(`${def.name} ${n}개`, '을', '를')} 버렸습니다`);
     this.save();
@@ -688,7 +692,7 @@ export class MapScene extends Phaser.Scene {
       x: Math.round(this.pos.x),
       y: Math.round(this.pos.y),
       facing: this.facing,
-      equipment: { equipped: { ...this.equip.equipped }, bag: this.equip.bag.map((e) => ({ ...e })), coins: this.equip.coins, grants: [...(this.equip.grants || [])] },
+      equipment: { equipped: { ...this.equip.equipped }, bag: this.equip.bag.map((e) => ({ ...e })), coins: this.equip.coins, weaponPaint: this.equip.weaponPaint, grants: [...(this.equip.grants || [])] },
       progress: { ...this.progress },
       skills: [...this.learned],
       skillSlots: [...this.skillSlots],
@@ -739,10 +743,15 @@ export class MapScene extends Phaser.Scene {
     this.monsterViews.set(m.id, view);
   }
 
+  paintDef(id) {
+    return (id && this.d.recipes.paints.find((p) => p.id === id)) || null;
+  }
+
   // ---------- 무기 (장비창의 무기 칸, 빈 칸이면 맨손) ----------
   async setWeapon(id) {
     const list = this.d.weapons.weapons;
-    const def = list.find((w) => w.id === id) || null;
+    // 궤적 물감을 바른 칼이면 궤적 색·흩날림만 바뀐 정의로(docs/spec/feedback_1104.md 3-1)
+    const def = paintedWeapon(list.find((w) => w.id === id) || null, this.paintDef(this.equip.weaponPaint));
     this.weaponDef = def;
     if (def) {
       const key = `weapon:${def.id}`;
@@ -877,31 +886,27 @@ export class MapScene extends Phaser.Scene {
     return { theta, lean, pose };
   }
 
-  makeTrail(w, mods = null, edge = false) {
+  makeTrail(w, mods = null) {
     const tr = this.d.weapons.trail;
     const facing = this.facing;
     const base = tr[facing === 'up' ? 'back' : facing === 'down' ? 'front' : 'side'];
     // 힘껏 베기: 궤적을 굵게
-    let shape = mods && mods.trailWidthMul ? { ...base, thickness: base.thickness * mods.trailWidthMul } : base;
-    if (edge) shape = { ...shape, thickness: shape.thickness * 1.35 };
+    const shape = mods && mods.trailWidthMul ? { ...base, thickness: base.thickness * mods.trailWidthMul } : base;
     const x = this.pos.x;
     const y = this.pos.y;
     const pv = this.playerView;
-    // 흑웅 대검: 검은 궤적 뒤에 금빛 테두리(trailEdge)
-    if (w.trailEdge && !edge && !(mods && mods.trailColor)) {
-      const back = this.makeTrail(w, mods, true);
-      const front = this.makeTrail({ ...w, trailEdge: null }, mods);
-      return { draw: (u) => { back.draw(u); front.draw(u); }, fadeOut: () => { back.fadeOut(); front.fadeOut(); }, pointAt: (u) => front.pointAt(u) };
-    }
     return new SwingTrail(this, {
       shape,
-      cfg: tr,
+      // 진한 색 궤적(흑웅 대검·먹빛 물감 등)은 흰빛 섞기·빛 겹을 줄여야 제 색이 남(trailWhiten·trailGlow, 없으면 공통 값)
+      cfg: mods && mods.trailColor ? tr : { ...tr, whiten: w.trailWhiten ?? tr.whiten, glowAlpha: w.trailGlow ?? tr.glowAlpha },
       k: w.tipFromGrip / tr.refTip,
-      color: edge ? w.trailEdge : (mods && mods.trailColor) || w.trailColor,
+      rim: mods && mods.trailColor ? null : w.trailEdge, // 흑웅: 검은 궤적에 금빛 테두리
+      pattern: w.trailPattern, // 산군 물감: 범 무늬 줄
+      color: (mods && mods.trailColor) || w.trailColor,
       toMap: (px, py) => pv.posePoint(px, py, x, y + ((mods && mods.trailOffset) || 0), facing === 'right'),
       res: this.pixelScale(),
       // 칼(몸 앞 +0.01)·손 덮개(+0.02) 아래, 몸 위. 뒷면은 몸 뒤
-      depth: y + (shape.behind ? -0.03 : 0.005) - (edge ? 0.001 : 0),
+      depth: y + (shape.behind ? -0.03 : 0.005),
       // 삼연참: 궤적이 trailHoldMs 동안 남아 엇갈려 보임
       fx: mods && mods.trailHoldMs ? { ...this.cfg.swingFx, trailMs: mods.trailHoldMs } : this.cfg.swingFx,
     });
@@ -910,13 +915,24 @@ export class MapScene extends Phaser.Scene {
   // 휘두르는 동안 칼끝을 따라 무기 고유 알갱이(trailParticles: cloud·petal·flame·dust·star, 칠성검 sevenStars)
   swingParticles(s, w, prog, dt) {
     const kind = w.fx && w.fx.trailParticles;
-    if (!kind || !s.trail.pointAt || prog <= 0.05) return;
+    const paint = w.fx && w.fx.paintParticles;
+    if (!(kind || paint) || !s.trail.pointAt || prog <= 0.05) return;
     if (kind === 'sevenStars') {
       s.starsLit = s.starsLit || 0;
       while (s.starsLit < 7 && prog >= (s.starsLit + 0.5) / 7.5) {
         const p = s.trail.pointAt((s.starsLit + 0.5) / 7.5);
         sevenStar(this, p.x, p.y);
         s.starsLit += 1;
+      }
+      if (!paint) return; // 칠성검에 물감을 바르면 일곱 별 + 물감 흩날림
+    }
+    // 물감 흩날림: 시간이 아니라 칼끝이 지나간 길이대로(빠른 칼도 같은 수)
+    if (paint) {
+      const n = 12;
+      s.paintN = s.paintN || 0;
+      for (; s.paintN < n && prog >= (s.paintN + 1) / (n + 1); s.paintN++) {
+        const p = s.trail.pointAt((s.paintN + 1) / (n + 1));
+        trailParticle(this, p.x, p.y, paint, w.trailColor);
       }
       return;
     }
@@ -1300,7 +1316,7 @@ export class MapScene extends Phaser.Scene {
         this.sfx.play('coin');
         this.pickupFeed.add('coins', d.coins, (n) => this.coinsText(n), { color: '#ffd98a', stroke: '#3a2408' });
       } else {
-        addItem(this.equip, this.itemDefs, d.item, d.n);
+        addItem(this.equip, this.itemDefs, d.item, d.n, d.paints);
         this.sfx.play('pickup');
         const name = this.itemDefs[d.item].name;
         this.pickupFeed.add(d.item, d.n, (n) => `${name} +${n}`, { color: '#f3ead6', stroke: '#2a1c10' });

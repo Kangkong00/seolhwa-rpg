@@ -21,7 +21,9 @@ let trailSeq = 0;
 export class SwingTrail {
   // shape: data/weapons.json trail.side|front|back, cfg: trail 공통 값, k: 무기 길이 배율,
   // toMap: (px, py) → { x, y }, res: 맵 1픽셀당 텍스처 픽셀 수
-  constructor(scene, { shape, cfg, k, color, toMap, res, depth, fx }) {
+  constructor(scene, { shape, cfg, k, color, toMap, res, depth, fx, pattern = null, rim = null }) {
+    this.pattern = pattern;
+    this.rim = rim ? hexToRgb(rim) : null; // 테두리만 다른 색(흑웅: 검은 궤적에 금빛 테두리)
     this.scene = scene;
     this.shape = shape;
     this.cfg = cfg;
@@ -164,9 +166,9 @@ export class SwingTrail {
         ctx.fill();
       }
       // 또렷한 바깥 테두리 (직선은 양쪽 가장자리)
-      const [er, eg, eb] = mixWhite(this.rgb, this.cfg.whiten);
+      const [er, eg, eb] = this.rim || mixWhite(this.rgb, this.cfg.whiten);
       ctx.strokeStyle = `rgba(${er},${eg},${eb},${(this.cfg.alphaMax * la).toFixed(3)})`;
-      ctx.lineWidth = this.cfg.edgeWidth * res;
+      ctx.lineWidth = this.cfg.edgeWidth * res * (this.rim ? 2.6 : 1);
       ctx.beginPath();
       ctx.moveTo(X(s0.a), Y(s0.a));
       ctx.lineTo(X(s1.a), Y(s1.a));
@@ -176,7 +178,31 @@ export class SwingTrail {
       }
       ctx.stroke();
     }
+    if (this.pattern === 'tiger') this.tigerStripes(u, X, Y, lerp);
     this.tex.refresh();
+  }
+
+  // 범 무늬(산군 물감): 궤적을 가로지르는 먹빛 줄. 바깥에서 안으로, 안에서 바깥으로 번갈아 파고들며 끝이 뾰족함
+  tigerStripes(u, X, Y, lerp) {
+    const { ctx } = this;
+    const at = (s) => this.samples[Math.max(0, Math.min(this.samples.length - 1, Math.round(s * (this.samples.length - 1))))];
+    ctx.fillStyle = 'rgba(38,28,24,0.88)';
+    for (let i = 0; i < 8; i++) {
+      const s = 0.2 + i * 0.09;
+      if (s + 0.05 > u) break;
+      const p = at(s);
+      const q = at(s + 0.045);
+      const tip = at(s + 0.07);
+      const out = i % 2 === 0;
+      const [a, b, c] = out ? [p.a, q.a, lerp(tip.a, tip.b, 0.72)] : [p.b, q.b, lerp(tip.b, tip.a, 0.6)];
+      const mid = out ? lerp(at(s + 0.02).a, at(s + 0.02).b, 0.4) : lerp(at(s + 0.02).b, at(s + 0.02).a, 0.35);
+      ctx.beginPath();
+      ctx.moveTo(X(a), Y(a));
+      ctx.quadraticCurveTo(X(mid), Y(mid), X(c), Y(c));
+      ctx.lineTo(X(b), Y(b));
+      ctx.closePath();
+      ctx.fill();
+    }
   }
 
   // 다 그은 뒤 흐려짐

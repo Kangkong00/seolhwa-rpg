@@ -34,6 +34,7 @@ const slots = await page.evaluate(() => [...seolhwa.game.scene.getScene('map').s
 const known = await page.evaluate((ids) => ids.filter((id) => seolhwa.game.scene.getScene('map').skills.some((k) => k.id === id)), SLOTS8);
 ok('저장된 8칸 → 9칸', slots.length === 9 && slots[8] === null && known.every((id, i) => slots[SLOTS8.indexOf(id)] === id), `${slots.map((x) => x || '빈칸').join(' ')}`);
 // 방물장수 자리(level 30이라 보임): 5초 지켜봄
+await page.waitForFunction(() => seolhwa.game.scene.getScene('map').npcViews.some((n) => n.npc.id === 'peddler'), null, { timeout: 20000 }).catch(() => {});
 const ped0 = await page.evaluate(() => { const v = seolhwa.game.scene.getScene('map').npcViews.find((n) => n.npc.id === 'peddler'); return v && { x: v.sprite.x, y: v.sprite.y }; });
 await page.waitForTimeout(5000);
 const ped1 = await page.evaluate(() => { const v = seolhwa.game.scene.getScene('map').npcViews.find((n) => n.npc.id === 'peddler'); return v && { x: v.sprite.x, y: v.sprite.y }; });
