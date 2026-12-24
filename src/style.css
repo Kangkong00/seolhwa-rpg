@@ -1685,12 +1685,23 @@ button {
   flex: 1;
 }
 
+/* 술·먹은 덤: 셋까지 함께 뜰 수 있어 체력창 바로 아래에(체력바를 밀지 않게) */
 .st-buff {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 4px);
+  padding: 2px 6px;
+  border-radius: 7px;
+  background: rgba(29, 26, 20, 0.55);
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 3px;
   font-size: 10px;
   color: #ffd98a;
+}
+
+.st-buff > span:not(:last-child) {
+  margin-right: 5px;
 }
 
 .st-buff[hidden] {

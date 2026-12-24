@@ -6,13 +6,21 @@ import { formatNum } from '../ui/format.js';
 
 const SLOT_KIND = { weapon: '무기', outfit: '옷', head: '머리', arms: '팔', feet: '발', wrist: '팔찌' };
 
+// 먹은 덤 글자: "10초 동안 받는 데미지 −20%"
+export function effectText(e) {
+  const parts = [];
+  if (e.damageCut) parts.push(`받는 데미지 −${Math.round(e.damageCut * 100)}%`);
+  if (e.speed) parts.push(`걸음 +${Math.round(e.speed * 100)}%`);
+  return `${Math.round(e.ms / 1000)}초 동안 ${parts.join('·')}`;
+}
+
 // 쓰는 물건 효과 한 줄(가게·정보창 공용). 숨은 물건(산삼)은 설명만 — 효과는 적지 않음
 export function useText(def) {
   const u = def && def.use;
   if (!u || def.secret) return '';
   const cd = u.cooldownMs ? ` · 기다림 ${u.cooldownMs / 1000}초` : '';
   if (u.buff) return `공격력 +${Math.round(u.buff.attackMul * 100)}% ${Math.round(u.buff.ms / 1000)}초 (술은 한 번에 하나)`;
-  if (u.healRatio) return `최대 체력의 ${Math.round(u.healRatio * 100)}% 회복${cd}`;
+  if (u.healRatio) return `최대 체력의 ${Math.round(u.healRatio * 100)}% 회복${u.effect ? ` + ${effectText(u.effect)}` : ''}${cd}`;
   if (u.healFull) return `체력 전부 회복${cd}`;
   if (u.heal) return `체력 ${u.heal} 회복${cd}`;
   return '';
@@ -90,6 +98,8 @@ export function itemDesc(s, def, paint = null) {
     if (goods.length) lines.push(`${josa(goods.join('·'), '을', '를')} 살 때 쓴다.`);
     const paints = s.d.recipes.paints.filter((p) => p.items[def.id]).map((p) => p.name);
     if (paints.length) lines.push(`대장장이가 칼에 ${paints.join('·')} 궤적을 입힐 때 쓴다.`);
+    const crafts = [...new Set(s.d.recipes.crafts.filter((r) => r.items[def.id]).map((r) => s.itemDefs[r.gives].name))];
+    if (crafts.length) lines.push(`${josa(crafts.join('·'), '을', '를')} 만들 때 쓴다.`);
     const quests = Object.values(s.questDefs).filter((q) => q.need && q.need[def.id] && s.quests[q.id] !== 'done');
     if (quests.length) lines.push(`의뢰 「${quests[0].name}」에 쓴다.`);
   }

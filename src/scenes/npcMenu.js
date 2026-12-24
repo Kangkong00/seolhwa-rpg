@@ -6,11 +6,12 @@ import { canLearn, learnSkill } from '../core/skills.js';
 import { questStage, acceptQuest, turnInQuest } from '../core/quests.js';
 import { countItem } from '../core/equipment.js';
 import { canPaint, applyPaint, clearPaint } from '../core/paint.js';
+import { maxCraft, craft } from '../core/craft.js';
 import { itemIcon, charIcon, paintIcon } from '../ui/itemIcon.js';
 import { josa } from '../ui/josa.js';
 import { openItemInfo, useText } from './itemInfoView.js';
 
-const MENU_LABEL = { buy: '사기', sell: '팔기', learn: '무예 배우기', paint: '꾸미기', talk: '대화' };
+const MENU_LABEL = { buy: '사기', sell: '팔기', learn: '무예 배우기', paint: '꾸미기', craft: '만들기', talk: '대화' };
 
 export class NpcMenu {
   constructor(scene) {
@@ -181,6 +182,52 @@ export class NpcMenu {
         },
       },
       actions: [{ label: '돌아가기', onClick: () => this.sell() }],
+      onClose: () => this.close(),
+    });
+  }
+
+  // ---------- 만들기: 약·음식(docs/spec/feedback_1104.md 3-2) ----------
+  craft(message = '') {
+    const { itemDefs, equip } = this.s;
+    this.panel.render({
+      title: `${this.npc.name} · 만들기`,
+      text: message || `재료를 가져오면 만들어 드립니다. 가진 엽전: ${this.coins(equip.coins)}`,
+      list: this.s.d.recipes.crafts.filter((r) => r.npc === this.npc.id).map((r) => {
+        const def = itemDefs[r.gives];
+        const max = maxCraft(equip, r);
+        return {
+          icon: itemIcon(def),
+          label: `${def.name} ×${r.n}`,
+          sub: `${this.needText(r)} · ${this.useText(def) || def.desc}`,
+          right: max ? `${max}번` : '',
+          disabled: !max,
+          onClick: () => this.craftCount(r, def, max),
+        };
+      }),
+      actions: this.back(),
+      onClose: () => this.close(),
+    });
+  }
+
+  craftCount(r, def, max) {
+    const price = { coins: r.coins || 0, items: r.items };
+    this.panel.render({
+      title: `${this.npc.name} · 만들기`,
+      text: `${def.name} — 몇 번 만들까요? (한 번에 ${r.n}개, ${this.priceText(price)})`,
+      count: {
+        max,
+        value: 1,
+        unit: '번',
+        label: (n) => `${def.name} ${r.n * n}개 만들기 · ${this.priceText(this.priceTimes(price, n))}`,
+        onConfirm: (n) => {
+          const c = craft(this.s.equip, this.s.itemDefs, r, n);
+          if (!c.ok) return this.craft(c.reason);
+          this.s.sfx.play('learn');
+          this.changed();
+          this.craft(`${def.name} ${c.made}개를 만들었습니다`);
+        },
+      },
+      actions: [{ label: '돌아가기', onClick: () => this.craft() }],
       onClose: () => this.close(),
     });
   }

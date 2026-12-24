@@ -16,7 +16,7 @@ import { SKILL_KINDS, chainMods, pullMonsters } from './skillKinds.js';
 import { formatCoins } from '../core/money.js';
 import { EquipmentPanel } from '../ui/equipmentPanel.js';
 import { ItemInfo } from '../ui/itemInfo.js';
-import { openItemInfo, tipText } from './itemInfoView.js';
+import { openItemInfo, tipText, effectText } from './itemInfoView.js';
 import { StatusPanel } from '../ui/statusPanel.js';
 import { SkillButtons } from '../ui/skillButtons.js';
 import { ActionPad } from '../ui/actionPad.js';
@@ -52,7 +52,7 @@ import { loadSave, writeSave, loadGridEdit, writeGridEdit, clearGridEdit } from 
 import { formatNum } from '../ui/format.js';
 import { artCrescent, artTriple, artStarBurst, ArtWhirl } from './skillArt.js';
 import { DevWatch } from './devWatch.js';
-import { createUseState, tickUse, canUse, applyUse, drinkMul, groupLeft, onDeath } from '../core/consumables.js';
+import { createUseState, tickUse, canUse, applyUse, drinkMul, groupLeft, onDeath, withEffects } from '../core/consumables.js';
 
 // 그림을 색으로 물들임(곱하기 — 회색이면 색이 빠지고 어두워짐), 투명한 곳은 그대로
 function tintImage(img, color) {
@@ -416,7 +416,7 @@ export class MapScene extends Phaser.Scene {
   renderBag(message = '') {
     const st = this.stats();
     const pa = (st.passiveAttack ? ` (+${st.passiveAttack} 패시브)` : '') + (st.extraAttack ? ` (+${st.extraAttack} 술)` : '');
-    const ps = st.passiveSpeed ? ` (+${Math.round(st.passiveSpeed * 100)}% 패시브)` : '';
+    const ps = (st.passiveSpeed ? ` (+${Math.round(st.passiveSpeed * 100)}% 패시브)` : '') + (st.foodSpeed ? ` (+${Math.round(st.foodSpeed * 100)}% 음식)` : '');
     const totals = `공격력 ${formatNum(st.attack)}${pa} · 방어력 ${formatNum(st.defense)} · 걸음 ${st.speedMul > 1 ? `+${Math.round((st.speedMul - 1) * 100)}%` : '보통'}${ps}`;
     this.bagMessage = message;
     this.equipPanel.render(this.equip, message, this.coinsText(this.equip.coins), totals, this.progress.level, this.bagCooling());
@@ -492,6 +492,10 @@ export class MapScene extends Phaser.Scene {
       this.sfx.play('learn');
       this.refreshStatus();
     }
+    if (r.effect) {
+      msg.push(effectText(def.use.effect));
+      this.refreshStatus();
+    }
     this.renderBag(`${josa(def.name, '을', '를')} ${def.use.buff ? '마셨습니다' : '먹었습니다'}${msg.length ? ` (${msg.join(', ')})` : ''}`);
     this.save();
   }
@@ -500,12 +504,14 @@ export class MapScene extends Phaser.Scene {
   updateUseView() {
     const us = this.d.useState;
     const dk = us.drink;
-    const key = dk ? `${dk.id}|${Math.ceil(dk.left / 1000)}` : '';
+    const on = [dk, ...Object.values(us.effects)].filter(Boolean); // 술 + 먹은 덤
+    const key = on.map((b) => `${b.id}|${Math.ceil(b.left / 1000)}`).join();
     if (key !== this.drinkKey) {
       this.drinkKey = key;
-      this.statusPanel.setBuff(dk ? this.itemDefs[dk.id] : null, dk ? Math.ceil(dk.left / 1000) : 0);
-      if (!dk || !this.drinkShown) this.refreshStatus(); // 술이 끝나면 공격력 표시도 바뀜
-      this.drinkShown = !!dk;
+      this.statusPanel.setBuffs(on.map((b) => ({ def: this.itemDefs[b.id], sec: Math.ceil(b.left / 1000) })));
+      const ids = on.map((b) => b.id).join();
+      if (ids !== this.buffIds) this.refreshStatus(); // 시작하고 끝날 때 능력치 표시도 바뀜
+      this.buffIds = ids;
     }
     if (this.equipPanel.open) {
       const ck = Object.entries(us.groups).map(([g, v]) => `${g}${Math.ceil(v / 1000)}`).join('|');
@@ -1151,7 +1157,7 @@ export class MapScene extends Phaser.Scene {
   // 낀 장비 전체 능력치 { attack, defense, speedMul } — 옷 6종 모두 무기 자세가 있어 무기 공격력 그대로(2026-10-18)
   // + 배운 패시브(docs/spec/feedback_1020.md 8), 기세가 켜져 있으면 공격력 +
   stats() {
-    return totalStats(this.equip.equipped, this.itemDefs, this.weaponDefs, this.cfg.attack.damage, this.progress.level, this.d.economy.levels, this.passive(), this.momentumMs > 0, drinkMul(this.d.useState));
+    return withEffects(this.d.useState, totalStats(this.equip.equipped, this.itemDefs, this.weaponDefs, this.cfg.attack.damage, this.progress.level, this.d.economy.levels, this.passive(), this.momentumMs > 0, drinkMul(this.d.useState)));
   }
 
   // 배운 패시브 효과 합(배운 수가 바뀔 때만 다시 셈)

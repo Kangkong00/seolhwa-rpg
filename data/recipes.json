@@ -7,5 +7,14 @@
     {"id": "foxfire", "name": "여우불", "mark": "狐", "color": "#3f8dff", "particles": "foxfire", "whiten": 0.22, "glow": 0.55, "items": {"loot_fox_fur": 2, "loot_foxfire_bead": 1}, "coins": 0, "desc": "푸른 불꽃 꼬리가 이는 궤적"},
     {"id": "bear", "name": "흑웅", "mark": "熊", "color": "#1f1c1c", "edge": "#ffd34d", "whiten": 0.05, "glow": 0, "items": {"loot_bear_hide": 2, "loot_bear_claw": 1}, "coins": 0, "desc": "검은 궤적에 금빛 테두리"},
     {"id": "tiger", "name": "산군", "mark": "虎", "color": "#fff6e4", "pattern": "tiger", "items": {"loot_wolf_fang": 3, "loot_tiger_hide": 1}, "coins": 0, "desc": "흰빛 궤적에 범 무늬 줄"}
+  ],
+  "_crafts": "약·음식 만들기(3-2, 약방 영감·주모 「만들기」). npc = 만들어 주는 사람(npcs.json id, menu에 craft), gives = 결과 물건, n = 한 번에 나오는 수, items = 재료, coins = 엽전(푼)",
+  "crafts": [
+    {"id": "tangyak", "npc": "yakbang", "gives": "med_tangyak", "n": 2, "items": {"loot_rat_whisker": 2, "loot_snake_skin": 1}, "coins": 10},
+    {"id": "return_charm", "npc": "yakbang", "gives": "item_return_charm", "n": 3, "items": {"loot_hwangmo": 1}, "coins": 5},
+    {"id": "bohyeol", "npc": "yakbang", "gives": "med_bohyeol", "n": 1, "items": {"loot_dog_tooth": 2, "loot_honey": 1}, "coins": 0},
+    {"id": "riceball", "npc": "jumo", "gives": "food_riceball", "n": 3, "items": {"loot_rice": 3, "loot_rat_meat": 1}, "coins": 0},
+    {"id": "takju", "npc": "jumo", "gives": "drink_takju", "n": 1, "items": {"loot_rice": 6}, "coins": 0},
+    {"id": "sanjeok", "npc": "jumo", "gives": "food_sanjeok", "n": 1, "items": {"loot_boar_meat": 2, "loot_honey": 1}, "coins": 0}
   ]
 }

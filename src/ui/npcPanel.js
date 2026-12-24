@@ -1,7 +1,7 @@
 // 사람(NPC) 창을 그리는 일만 함(무엇을 보여 줄지는 src/scenes/npcMenu.js).
 // view: { title, text, actions: [{ label, onClick, disabled, primary }],
 //         list: [{ icon(DOM), label, sub, subWarn(빨강), right, onClick, disabled }], empty,
-//         count: { max, value, label(n), confirm, onConfirm(n) }, onClose }
+//         count: { max, value, label(n), unit('개'), confirm, onConfirm(n) }, onClose }
 export class NpcPanel {
   constructor(el) {
     this.el = el;
@@ -90,7 +90,7 @@ export class NpcPanel {
       const ok = this.btn('', () => c.onConfirm(n), { primary: true });
       const set = (v) => {
         n = Math.max(1, Math.min(c.max, v));
-        num.textContent = `${n}개`;
+        num.textContent = `${n}${c.unit || '개'}`;
         ok.textContent = c.label(n);
       };
       row.append(

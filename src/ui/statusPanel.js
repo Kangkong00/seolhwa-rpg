@@ -25,16 +25,17 @@ export class StatusPanel {
     if (on) this.boost.textContent = `시험 ×${boost.exp}`;
   }
 
-  // 술 버프(docs/spec/items_fix_1022.md): 체력바 옆에 작은 아이콘 + 남은 초. def가 없으면 숨김
-  setBuff(def, sec) {
+  // 술(docs/spec/items_fix_1022.md)·먹은 덤(보혈탕·산적): 체력바 옆에 작은 아이콘 + 남은 초. list: [{ def, sec }], 비면 숨김
+  setBuffs(list) {
     if (!this.buff) return;
-    this.buff.hidden = !def;
-    if (!def) return;
-    if (this.buffId !== def.id) {
-      this.buffId = def.id;
-      this.buff.replaceChildren(itemIcon(def), document.createElement('span'));
+    this.buff.hidden = !list.length;
+    const ids = list.map((b) => b.def.id).join();
+    if (this.buffIds !== ids) {
+      this.buffIds = ids;
+      this.buff.replaceChildren(...list.flatMap((b) => [itemIcon(b.def), document.createElement('span')]));
     }
-    this.buff.lastChild.textContent = `${sec}`;
+    const secs = this.buff.querySelectorAll(':scope > span');
+    list.forEach((b, i) => { secs[i].textContent = `${b.sec}`; });
   }
 
   // need = 다음 레벨까지 필요한 경험치(최고 레벨이면 null)
