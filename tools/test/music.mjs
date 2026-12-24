@@ -62,7 +62,7 @@ const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=sw
 const page = await browser.newPage({ viewport: { width: 844, height: 390 } });
 const errs = [];
 page.on('pageerror', (e) => errs.push(e.message));
-await page.goto('http://localhost:8123/index.html');
+await page.goto('http://localhost:8123/index.html?nolegend');
 await page.waitForFunction(() => document.getElementById('loading').classList.contains('hide'), null, { timeout: 40000 });
 const S = "seolhwa.game.scene.getScene('map')";
 const now = () => page.evaluate(`(()=>{const m=${S}.d.music;return {now:m.now&&m.now.key,want:m.want,state:m.sfx.ctx&&m.sfx.ctx.state,label:document.getElementById('btn-sound').textContent}})()`);

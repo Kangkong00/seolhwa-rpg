@@ -19,7 +19,7 @@ await ctx.addInitScript((SK) => {
 const page = await ctx.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
-await page.goto('http://localhost:8123/');
+await page.goto('http://localhost:8123/?nolegend');
 await page.waitForFunction(() => document.getElementById('loading').classList.contains('hide'), null, { timeout: 30000 });
 await page.waitForTimeout(1200);
 await page.evaluate(() => { const s = seolhwa.game.scene.getScene('map'); s.spawner.update = () => ({ born: [], bites: [] }); window.__s = s; });

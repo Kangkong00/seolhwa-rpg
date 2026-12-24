@@ -32,7 +32,7 @@ page.on('console', (m) => {
   if (m.type() === 'error' && !t.includes('404') && !t.includes('Failed to load resource')) errors.push(t);
   if (m.type() === 'warning' && t.startsWith('[감시]')) warns.push(t);
 });
-await page.goto('http://localhost:8123/');
+await page.goto('http://localhost:8123/?nolegend');
 await page.waitForFunction(() => document.getElementById('loading').classList.contains('hide'), null, { timeout: 30000 });
 await page.waitForTimeout(1200);
 // 관리자: 무예 모두 배우기 → 칸 채우기 1~8, 입력은 시험이 정한 방향으로

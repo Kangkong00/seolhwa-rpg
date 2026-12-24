@@ -5,6 +5,13 @@
   font-display: block;
 }
 
+/* 첫 화면 전설·게임 이름 글꼴(전설에 쓰인 글자만, tools/data/legend_font.py) */
+@font-face {
+  font-family: 'LegendBrush';
+  src: url('../assets/fonts/legend_brush.woff2') format('woff2');
+  font-display: swap;
+}
+
 /* 높이 = 큰 화면 높이(lvh, 주소창이 들어갔을 때 높이). 아이폰 사파리에서 100%·inset 0이 작은 높이(주소창이 나와 있을 때)로
    잡혀 아래에 검은 띠가 남던 것(docs/spec/feedback_1031.md 1). lvh가 없는 브라우저는 100vh */
 html, body {
@@ -259,8 +266,15 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-direction: column;
+  gap: 10px;
   background: #1d1a14;
   font-size: 16px;
+}
+
+#loading b {
+  font: 400 44px 'LegendBrush', 'AppleMyungjo', serif;
+  color: #f2d48a;
 }
 
 #loading.hide {
@@ -2045,3 +2059,115 @@ button {
 @keyframes fs-name { from { transform: scale(1.8); opacity: 0; } to { transform: none; opacity: 1; } }
 .fs-sub { margin-top: 8px; padding: 0 24px; max-width: 560px; font-size: 14px; line-height: 20px; color: #e9e2d4; }
 .sk-fused .sk-col-title { position: static; height: auto; margin: 0 0 6px; text-align: center; }
+
+/* ---------- 첫 화면 전설 (src/ui/legend.js) ---------- */
+#legend {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100lvh;
+  z-index: 60;
+  background: #080a12;
+  color: #f1ead9;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: opacity 0.9s ease;
+}
+
+#legend.leave {
+  opacity: 0;
+  pointer-events: none;
+}
+
+#legend canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+#legend .lg-text {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 60%;
+  bottom: calc(env(safe-area-inset-bottom) + 28px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+  font-family: 'LegendBrush', 'AppleMyungjo', serif;
+  text-shadow: 0 1px 6px #000;
+}
+
+#legend p {
+  margin: 0;
+  font-size: clamp(20px, 7.2vh, 40px);
+  line-height: 1.18;
+  opacity: 0;
+  animation: lg-rise 1.3s ease forwards;
+}
+
+#legend p b {
+  font-weight: 400;
+  font-size: 1.25em;
+  color: #ffd98a;
+  text-shadow: 0 0 14px rgba(255, 190, 90, 0.8);
+}
+
+#legend.full p {
+  animation: none;
+  opacity: 1;
+}
+
+@keyframes lg-rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+#legend .lg-hint {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(env(safe-area-inset-bottom) + 10px);
+  text-align: center;
+  font-size: 12px;
+  opacity: 0;
+}
+
+#legend.full .lg-hint {
+  opacity: 0.6;
+  transition: opacity 0.6s ease 0.4s;
+}
+
+#legend .lg-skip {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 10px);
+  right: calc(env(safe-area-inset-right) + 12px);
+  min-width: 76px;
+  min-height: 40px;
+  border: 1px solid rgba(241, 234, 217, 0.35);
+  border-radius: 8px;
+  background: rgba(8, 10, 18, 0.55);
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+}
+
+#legend h1 {
+  margin: 0;
+  font-weight: 400;
+  font-size: clamp(48px, 20vh, 110px);
+  line-height: 1.1;
+  color: #ffdf9c;
+  text-shadow: 0 0 26px rgba(255, 180, 80, 0.75), 0 2px 8px #000;
+  animation: lg-title 1.6s ease both;
+}
+
+@keyframes lg-title {
+  from { opacity: 0; transform: scale(1.12); filter: blur(6px); }
+  to { opacity: 1; transform: none; filter: none; }
+}

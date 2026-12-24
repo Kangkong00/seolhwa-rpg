@@ -17,7 +17,7 @@ const ready = async () => {
   await page.waitForTimeout(800);
   await page.evaluate(() => { window.__s = seolhwa.game.scene.getScene('map'); });
 };
-await page.goto('http://localhost:8123/');
+await page.goto('http://localhost:8123/?nolegend');
 await ready();
 const rows = [];
 let bad = 0;

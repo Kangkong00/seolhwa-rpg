@@ -22,7 +22,7 @@ const page = await ctx.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(`PAGEERROR: ${e.message}`));
 page.on('console', (m) => m.type() === 'error' && !m.text().includes('404') && errors.push(m.text()));
-await page.goto('http://localhost:8123/');
+await page.goto('http://localhost:8123/?nolegend');
 await page.waitForFunction(() => document.getElementById('loading').classList.contains('hide'), null, { timeout: 30000 });
 await page.waitForTimeout(1500);
 const info = await page.evaluate(() => {

@@ -14,7 +14,7 @@ await page.addInitScript(() => {
 });
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
-await page.goto('http://localhost:8123/');
+await page.goto('http://localhost:8123/?nolegend');
 await page.waitForFunction(() => document.getElementById('loading').classList.contains('hide'), null, { timeout: 60000 });
 await page.waitForTimeout(1500);
 await page.evaluate(() => {

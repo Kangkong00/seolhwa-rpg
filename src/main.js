@@ -1,6 +1,7 @@
 // 시작점: 데이터 파일을 읽고 Phaser 게임을 만듦.
 import { MapScene } from './scenes/MapScene.js';
 import { loadSave } from './save/localSave.js';
+import { legendSeen, playLegend } from './ui/legend.js';
 import { Joystick } from './ui/joystick.js';
 import { MoveInput } from './ui/input.js';
 import { SoundPlayer } from './audio/sound.js';
@@ -38,7 +39,7 @@ async function boot() {
   lockPageGestures();
   const loading = document.getElementById('loading');
 
-  const [game, outfits, monsters, weapons, sounds, items, economy, skills, npcs, quests, recipes, fusion, musicCfg] = await Promise.all([
+  const [game, outfits, monsters, weapons, sounds, items, economy, skills, npcs, quests, recipes, fusion, musicCfg, legend] = await Promise.all([
     fetchJson('data/game.json'),
     fetchJson('data/outfits.json'),
     fetchJson('data/monsters.json'),
@@ -52,6 +53,7 @@ async function boot() {
     fetchJson('data/recipes.json'),
     fetchJson('data/fusion.json'),
     fetchJson('data/music.json'),
+    fetchJson('data/legend.json'),
   ]);
   setSlotCount(game.skillSlots); // 무예 칸 수
   // 머리 장비 위치(옷·자세별, 모자 종류와 무관)
@@ -81,7 +83,7 @@ async function boot() {
   };
   // 마지막으로 있던 맵에서 시작 (없거나 못 읽으면 startMap)
   const save = loadSave();
-  let mapId = (save && save.map) || game.startMap;
+  let mapId = (save && save.map) || (legend.start && legend.start.map) || game.startMap;
   let mapJson;
   try {
     mapJson = await fetchMap(mapId);
@@ -181,6 +183,21 @@ async function boot() {
   // 개발 중 확인용 (브라우저 콘솔에서 seolhwa.game)
   window.seolhwa = { game: phaserGame };
 
+  // 첫 화면 전설(docs/spec/story.md 2): 이 기기에서 처음 한 번, 성황당 「돌 얹기」로 다시.
+  // 떠 있는 동안 게임은 멈춤(던전에서 저장한 사람이 맞지 않게). 주소에 ?nolegend를 붙이면 건너뜀(시험용)
+  const showLegend = () => {
+    const scene = phaserGame.scene.getScene('map');
+    scene.scene.pause();
+    music.play(legend.music);
+    playLegend(legend, {
+      onDone: () => {
+        scene.scene.resume();
+        music.setMap(scene.d.mapId);
+      },
+    });
+  };
+  let first = !legendSeen() && !new URLSearchParams(window.location.search).has('nolegend');
+
   phaserGame.scene.add('map', MapScene, true, {
     game,
     outfits,
@@ -202,7 +219,14 @@ async function boot() {
     input,
     joystick,
     getPixelRatio,
-    onReady: () => loading.classList.add('hide'),
+    // 저장이 없으면 전설 끝에 나온 나무(성황당) 앞에서 시작
+    arrive: !save && legend.start && legend.start.map === mapId ? legend.start : undefined,
+    showLegend,
+    onReady: () => {
+      if (first) showLegend();
+      first = false;
+      loading.classList.add('hide');
+    },
   });
 }
 

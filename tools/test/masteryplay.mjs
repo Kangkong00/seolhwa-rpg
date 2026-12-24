@@ -39,7 +39,7 @@ const boot = async () => {
     window.roar = () => { s.cooldowns.left = {}; s.act = null; s.swing = null; s.useSkill('roar'); s.act = null; };
   });
 };
-await page.goto('http://localhost:8123/');
+await page.goto('http://localhost:8123/?nolegend');
 await boot();
 const rows = [];
 let bad = 0;

@@ -1,0 +1,18 @@
+{
+  "_설명": "첫 화면 전설(docs/spec/story.md 2). pages=한 장씩, 안의 lines가 한 줄씩 떠오르고 누르면 다음 장. scene=배경 그림(src/ui/legend.js): dark 깜깜한 밤, wish 나무 그림자, road 나무가 차례로 켜지고 길이 남, bright 모두 밝음, fade 하나씩 꺼짐, last 마지막 나무가 흔들림. [서낭길]처럼 대괄호 안은 금빛 글자. 글자를 바꾸면 assets/fonts/legend_brush.woff2도 다시 뽑아야 함(tools/data/legend_font.py). start=저장이 없는 새 게임이 시작하는 자리(서낭나무 앞), 시간은 밀리초",
+  "title": "서낭길의 전설",
+  "hint": "누르면 이어집니다",
+  "skip": "건너뛰기",
+  "music": "village",
+  "lineMs": 1500,
+  "titleMs": 3200,
+  "pages": [
+    { "scene": "dark", "lines": ["옛날, 밤이 지금보다 훨씬 깊던 시절."] },
+    { "scene": "wish", "lines": ["사람들은 고을마다 나무 한 그루를 심고 빌었다.", "“이 길을 지나는 이, 무사하게 하소서.”"] },
+    { "scene": "road", "lines": ["빌고 또 빈 마음이 나무에 불을 밝히니,", "나무와 나무 사이로 환한 길이 났다.", "사람들은 그 길을 [서낭길]이라 불렀다."] },
+    { "scene": "bright", "lines": ["그 빛이 닿는 곳에는", "귀신도, 짐승도 들지 못했다."] },
+    { "scene": "fade", "lines": ["그런데 어느 해부터,", "나무가 하나씩 꺼지기 시작했다."] },
+    { "scene": "last", "lines": ["그리고 오늘 밤,", "마지막 남은 나무가 흔들린다."] }
+  ],
+  "start": { "map": "village", "x": 440, "y": 742, "facing": "up" }
+}

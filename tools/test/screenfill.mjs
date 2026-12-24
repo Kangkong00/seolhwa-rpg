@@ -41,7 +41,7 @@ for (const c of CASES) {
   if (c.standalone) await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'display-mode', value: 'standalone' }] });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto('http://localhost:8123/');
+  await page.goto('http://localhost:8123/?nolegend');
   await page.waitForFunction(() => document.getElementById('loading').classList.contains('hide'), null, { timeout: 30000 });
   await page.waitForTimeout(1500);
   const r = await page.evaluate(() => {

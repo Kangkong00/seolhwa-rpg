@@ -38,7 +38,7 @@ const ready = async () => {
   await page.waitForTimeout(800);
   await page.evaluate(() => { window.__s = seolhwa.game.scene.getScene('map'); });
 };
-await page.goto('http://localhost:8123/');
+await page.goto('http://localhost:8123/?nolegend');
 await ready();
 const st = () => page.evaluate(() => { const s = window.__s; const x = s.stats(); return { atk: x.attack, max: s.player.maxHp, sp: x.speedMul, cut: x.damageTakenMul, t: { ...s.d.training }, sec: s.d.secretsFound.join(), near: Math.hypot(s.pos.x - 440, s.pos.y - 700) }; });
 const a = await st();

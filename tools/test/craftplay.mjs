@@ -10,7 +10,7 @@ await page.addInitScript(() => localStorage.setItem('seolhwa-rpg:save:v1', JSON.
     bag: [['loot_rat_whisker', 9], ['loot_snake_skin', 9], ['loot_dog_tooth', 2], ['loot_honey', 2], ['loot_boar_meat', 2], ['loot_rice', 6]].map(([id, n]) => ({ id, n })) } })));
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
-await page.goto('http://localhost:8123/');
+await page.goto('http://localhost:8123/?nolegend');
 await page.waitForFunction(() => document.getElementById('loading').classList.contains('hide'), null, { timeout: 60000 });
 await page.waitForTimeout(1000);
 const rows = [];

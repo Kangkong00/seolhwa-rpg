@@ -1,6 +1,6 @@
 {
-  "name": "설화 RPG",
-  "short_name": "설화 RPG",
+  "name": "서낭길의 전설",
+  "short_name": "서낭길의 전설",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",

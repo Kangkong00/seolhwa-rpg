@@ -16,7 +16,7 @@ import { engraveMenu } from './engraveMenu.js';
 import { fusionMenu } from './fusionMenu.js';
 import { openItemInfo, useText } from './itemInfoView.js';
 
-const MENU_LABEL = { buy: '사기', sell: '팔기', learn: '무예 배우기', paint: '꾸미기', craft: '만들기', refine: '다듬기', mix: '섞어 보기', fuse: '합치기', engrave: '새기기', talk: '대화' };
+const MENU_LABEL = { buy: '사기', sell: '팔기', learn: '무예 배우기', paint: '꾸미기', craft: '만들기', refine: '다듬기', mix: '섞어 보기', fuse: '합치기', engrave: '새기기', legend: '돌 얹기', talk: '대화' };
 
 export class NpcMenu {
   constructor(scene) {
@@ -436,6 +436,12 @@ export class NpcMenu {
   }
 
   // ---------- 대화 (의뢰가 있으면 의뢰) ----------
+  // 성황당 돌무더기에 돌 얹기 = 첫 화면 전설 다시 보기(docs/spec/story.md 2)
+  legend() {
+    this.home(this.npc.greeting);
+    this.s.d.showLegend();
+  }
+
   talk() {
     const q = this.npc.quest && this.s.questDefs[this.npc.quest];
     if (q) return this.questTalk(q);
