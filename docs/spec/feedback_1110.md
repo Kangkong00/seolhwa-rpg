@@ -40,4 +40,11 @@
   - 20개 맵 모두 열기·가방·무예창: 콘솔 오류·경고 0.
   - 전체 시험(mastery·items·mapcheck·swingsync·skilldmg·smoke·actionpad·skillslots·masteryplay·earthsplit·screenfill·itemsplay·monsterwalls) 문제 없음, 무작위 시험 씨앗 11·12 오류·NaN·감시 경고 0.
 - 알려진 것(버그 아님, 그림 대기): 가방을 열 때 약·술 아이콘 6개(`med_insam`·`med_nogyong`·`med_sansam`·`drink_takju`·`drink_yakju`·`drink_songsun`)와 `fx_t3_*` 13개가 404 — Flow 139~142가 오면 사라짐(그 전엔 글자 아이콘·빛살로 대신).
-- 눈에 띈 것(안 고침, 판단 필요): 맵을 옮길 때마다 주인공 옷 그림 텍스처를 다시 만듦(`outfit1_hotot@N`). 새는 것은 아니지만 맵 이동이 느린 까닭일 수 있음.
+- 맵을 옮길 때마다 주인공 옷 그림을 다시 만들던 것 → 아래 4에서 고침.
+
+## 4. 맵 옮길 때 옷 그림 다시 만들지 않기 (2026-12-24 반영됨)
+
+- 원인: 장면이 다시 시작될 때마다 `refreshLook`이 옷 그림 43장을 줄이고 외곽선을 둘러 새로 만듦.
+- 고침(`MapScene.refreshLook`): 옷·머리 장비·배율·외곽선이 그대로면(`lookKey`) 만들어 둔 텍스처를 그대로 씀. 갈아입으면 예전처럼 새로 만들고 옛것을 지움.
+- 시험 `tools/test/travelspeed.mjs`(마을 ↔ 들쥐굴 6번, 이 컴퓨터 기준): 새 텍스처 258장 → 0장, 걸린 시간 447~628ms → 1~8ms. 갈아입기·두건 벗기·갈아입은 뒤 옮기기 모두 좋음.
+- 확인 필요: 아이폰에서 맵 이동이 실제로 빨라졌는지(맵 그림 받기·몬스터 그림 만들기 시간은 그대로).

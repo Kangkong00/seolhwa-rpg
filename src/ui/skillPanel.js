@@ -1,4 +1,4 @@
-// 무예창 = 트리(docs/spec/feedback_1022.md 5). 세로 줄 4개(검술·풍술·기공·심법) + 맨 아래 칠성검무, 무예끼리 선으로 이음.
+// 무예창 = 트리(docs/spec/feedback_1022.md 5). 세로 줄 4개(검술·풍술·기공·심법) × 배우는 레벨 행, 칠성검무는 마지막 행 두 앞 무예 사이(docs/spec/feedback_1104.md 1), 무예끼리 선으로 이음.
 // 칸 상태 3가지: 배움(밝게) / 지금 배울 수 있음(테두리 반짝) / 못 배움(흐림 + "레벨 N" 또는 "앞 무예 필요").
 // 칸을 누르면 오른쪽 정보창: 이름·가지·레벨·값·기다림·지금 내 공격력으로 계산한 데미지·범위·설명·[무예 칸에 넣기].
 // 배운 액티브 무예는 숙련 등급·다음 등급까지 막대(docs/spec/feedback_1024.md 4).
@@ -86,6 +86,7 @@ export class SkillPanel {
     this.slotSel = -1; // 숫자패드 칸을 길게 눌러 연 칸(docs/spec/feedback_1031.md 2)
     this.box = el('div', 'ad-box sk-box sk-tree-box');
     root.appendChild(this.box);
+    this.watch = new ResizeObserver(() => this.open && this.drawLinks());
     root.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
       if (e.target === root) this.close();
@@ -168,6 +169,7 @@ export class SkillPanel {
     const { st, why } = this.stateOf(sk);
     const b = el('button', `sk-node ${st}${this.sel === sk.id ? ' sel' : ''}${sk.type === 'passive' ? ' passive' : ''}${rankClass(this.rankOf(sk))}`);
     b.type = 'button';
+    b.dataset.id = sk.id;
     b.appendChild(skillIcon(sk));
     b.appendChild(el('span', 'sk-node-name', this.nameOf(sk)));
     const at = s.skillSlots.indexOf(sk.id);
@@ -218,6 +220,8 @@ export class SkillPanel {
     const job = s.skills[0] && s.skills[0].job;
     const mine = s.skills.filter((k) => !job || k.job === job);
     const branches = (s.d.skills.branches || []).filter((b) => b.id !== 'final');
+    const was = this.box.querySelector('.sk-tree');
+    const scroll = was ? was.scrollTop : 0;
     this.box.replaceChildren();
     const head = el('div', 'ad-head');
     head.appendChild(el('div', 'ad-title', '무예'));
@@ -231,35 +235,87 @@ export class SkillPanel {
     const main = el('div', 'sk-main');
     // 왼쪽: 트리(세로로 넘김)
     const tree = el('div', 'sk-tree ad-body');
+    // 표(docs/spec/feedback_1104.md 1): 세로 줄 = 가지, 가로 행 = 배우는 레벨 구간(data/skills.json treeRows). 빈 자리는 비워 둠.
+    // 끝 무예는 마지막 행, 두 앞 무예 가지 사이 가운데. 무예끼리 잇는 선은 칸 자리를 재어 drawLinks가 그림
     const cols = el('div', 'sk-cols');
-    for (const br of branches) {
-      const col = el('div', 'sk-col');
-      col.appendChild(el('div', 'sk-col-title', br.name));
-      const list = mine.filter((k) => k.branch === br.id).sort((a, b) => lv(a) - lv(b));
-      list.forEach((sk, i) => {
-        if (i) col.appendChild(el('div', `sk-link${s.learned.includes(list[i - 1].id) ? ' on' : ''}`));
-        col.appendChild(this.node(sk));
-      });
-      cols.appendChild(col);
+    const starts = s.d.skills.treeRows || [1];
+    const rowOf = (sk) => Math.max(0, starts.findLastIndex((v) => lv(sk) >= v));
+    const put = (e, row, col) => {
+      e.style.gridRow = String(row);
+      e.style.gridColumn = col;
+      cols.appendChild(e);
+    };
+    branches.forEach((br, c) => {
+      put(el('div', 'sk-col-title', br.name), 1, String(c + 1));
+      const cells = new Map(); // 같은 행에 둘이면(심법) 한 칸 안에 나란히
+      for (const sk of mine.filter((k) => k.branch === br.id).sort((a, b) => lv(a) - lv(b))) {
+        const r = rowOf(sk);
+        if (!cells.has(r)) {
+          cells.set(r, el('div', 'sk-cell'));
+          put(cells.get(r), r + 2, String(c + 1));
+        }
+        cells.get(r).appendChild(this.node(sk));
+      }
+    });
+    for (const sk of mine.filter((k) => k.branch === 'final')) {
+      const at = (sk.requiresSkill || []).map((id) => branches.findIndex((b) => byId[id] && b.id === byId[id].branch)).filter((n) => n >= 0);
+      const cell = el('div', 'sk-cell sk-final');
+      const node = this.node(sk);
+      node.appendChild(el('span', 'sk-final-tag', '끝'));
+      cell.appendChild(node);
+      put(cell, rowOf(sk) + 2, at.length ? `${Math.min(...at) + 1} / ${Math.max(...at) + 2}` : '1');
     }
     tree.appendChild(cols);
-    // 맨 아래: 끝(칠성검무) — 검술·풍술 끝에서 이어지는 선
-    const finals = mine.filter((k) => k.branch === 'final');
-    if (finals.length) {
-      const join = el('div', 'sk-join');
-      const req = finals[0].requiresSkill || [];
-      join.classList.toggle('on', req.length && req.every((id) => s.learned.includes(id)));
-      tree.appendChild(join);
-      const row = el('div', 'sk-final');
-      for (const sk of finals) row.appendChild(this.node(sk));
-      tree.appendChild(row);
-    }
     main.appendChild(tree);
     // 오른쪽: 정보창
     main.appendChild(this.info(byId[this.sel]));
     this.box.appendChild(main);
     if (this.message) this.box.appendChild(el('div', 'ad-msg', this.message));
     this.syncPad();
+    // 칸을 눌러 다시 그려도 넘겨 둔 자리 그대로
+    tree.scrollTop = scroll;
+    this.drawLinks();
+    this.watch.disconnect();
+    this.watch.observe(cols); // 창 너비가 바뀌면(화면 돌림·「칸에 넣기」) 선도 다시
+  }
+
+  // 앞 무예 → 무예 선: 칸 자리를 재어 그림. 같은 행이면 가로로, 바로 아래면 세로로, 옆 줄이면 ㄴ·ㄱ 꺾은선. 앞 무예를 배웠으면 금빛
+  drawLinks() {
+    const cols = this.box.querySelector('.sk-cols');
+    if (!cols) return;
+    const NS = 'http://www.w3.org/2000/svg';
+    const old = cols.querySelector('.sk-lines');
+    if (old) old.remove();
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('class', 'sk-lines');
+    const o = cols.getBoundingClientRect();
+    const rect = (id) => {
+      const n = cols.querySelector(`.sk-node[data-id="${id}"]`);
+      if (!n) return null;
+      const r = n.getBoundingClientRect();
+      return { l: r.left - o.left, r: r.right - o.left, t: r.top - o.top, b: r.bottom - o.top, x: (r.left + r.right) / 2 - o.left, y: (r.top + r.bottom) / 2 - o.top };
+    };
+    const s = this.s;
+    const lines = [];
+    for (const sk of s.skills) for (const id of sk.requiresSkill || []) {
+      const a = rect(id);
+      const b = rect(sk.id);
+      if (!a || !b) continue;
+      let d;
+      if (b.t < a.b) d = `M${a.r} ${a.y}H${b.l}`;
+      else if (Math.abs(a.x - b.x) < 1) d = `M${a.x} ${a.b}V${b.t}`;
+      else d = `M${a.x} ${a.b}V${b.t - 7}H${b.x}V${b.t}`;
+      lines.push({ d, on: s.learned.includes(id), id: `${id}>${sk.id}` });
+    }
+    // 금빛 선이 위에 오게 나중에
+    for (const l of lines.sort((a, b) => a.on - b.on)) {
+      const p = document.createElementNS(NS, 'path');
+      p.setAttribute('d', l.d);
+      p.setAttribute('data-link', l.id);
+      if (l.on) p.setAttribute('class', 'on');
+      svg.appendChild(p);
+    }
+    cols.prepend(svg);
   }
 
   // 「칸에 넣기」 중이면 화면 숫자패드도 창 위로 올라와 금빛으로 깜빡이고, 누르면 그 칸에 넣음(무예창 안 3×3과 같은 동작)

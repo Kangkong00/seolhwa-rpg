@@ -368,16 +368,28 @@ export class MapScene extends Phaser.Scene {
     const eq = this.equip.equipped;
     const outfit = this.d.outfits.outfits.find((o) => o.id === eq.outfit) || this.d.outfits.outfits[0];
     const headDef = this.itemDefs[eq.head];
+    const scale = this.textureScale();
+    const outline = this.outlineFor(scale, this.cfg.player.height, this.d.outfits.canvas.standHeight);
+    // 맵만 옮긴 것(같은 차림·같은 배율)이면 만들어 둔 그림을 그대로 씀 — 장면은 다시 시작해도 텍스처는 게임에 남아 있음(docs/spec/feedback_1110.md 4)
+    const lookKey = JSON.stringify([outfit.id, headDef && headDef.head ? eq.head : '', scale, outline]);
+    if (this.frames && this.lookKey === lookKey && this.textures.exists(this.frames.down.stand)) {
+      this.playerView.setFrames(this.frames, scale);
+      this.applyWeapon();
+      this.playerView.update(0, this.pos.x, this.pos.y, this.facing, false);
+      await this.setWeapon(eq.weapon);
+      if (token !== this.lookToken || !this.sys.isActive()) return;
+      this.playerView.update(0, this.pos.x, this.pos.y, this.facing, false);
+      return;
+    }
     let images = await loadOutfitImages(outfit);
     if (headDef && headDef.head) {
       const head = await loadHeadImages(headDef, outfit, images);
       images = wearHead(images, head, this.d.headAnchors, outfit.id);
     }
     if (token !== this.lookToken || !this.sys.isActive()) return; // 그새 다른 장비를 끼거나 맵을 옮김
-    const scale = this.textureScale();
     const old = this.frames;
-    const outline = this.outlineFor(scale, this.cfg.player.height, this.d.outfits.canvas.standHeight);
     this.frames = buildOutfitFrames(this.textures, outfit, images, scale, outline, `${outfit.id}@${token}`);
+    this.lookKey = lookKey;
     this.playerView.setFrames(this.frames, scale);
     // 새 그림으로 바로 바꾼 뒤 옛 그림을 지움 (그리는 중인 그림을 지우지 않게)
     this.applyWeapon();
