@@ -1345,7 +1345,7 @@ export class MapScene extends Phaser.Scene {
         const lv = (s.requires && s.requires.level) || 1;
         return lv > before && lv <= now && !this.learned.includes(s.id);
       });
-      if (opened) this.toast.show(fx.newSkillText, 3500);
+      if (opened) this.lateToast = [fx.newSkillText, 3500]; // 대화창이 열려 있으면 대사를 가리지 않게 닫은 뒤에(story.update)
       this.save();
     }
     this.refreshStatus();

@@ -117,9 +117,16 @@ export class Story {
       this.timer = 0;
       this.refresh();
     }
-    if (this.brighter && !this.s.npcPanel.open) {
-      this.brighter = false;
-      this.s.toast.show(this.cfg.tree.brighterText, 2600);
+    // 대화 중에 미룬 알림: 창을 닫은 뒤 하나씩
+    this.toastWait = Math.max(0, (this.toastWait || 0) - dt);
+    if (!this.toastWait && !this.s.npcPanel.open) {
+      const late = this.brighter ? [this.cfg.tree.brighterText, 2600] : this.s.lateToast;
+      if (late) {
+        if (this.brighter) this.brighter = false;
+        else this.s.lateToast = null;
+        this.s.toast.show(...late);
+        this.toastWait = late[1];
+      }
     }
     if (this.tree) this.tree.update(dt);
     // 글: 한 줄씩. 창이 열려 있으면 기다림

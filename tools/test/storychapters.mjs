@@ -34,6 +34,14 @@ for (const c of chapters) {
     for (const id of Object.keys(c.monsters)) ok(monsters.includes(`"${id}"`), `${c.title} 몬스터 자료 ${id}`);
   }
 }
+// 이야기 규칙(docs/spec/story.md 4 "지킬 규칙"): 나무에 건네는 불씨가 그 전에 나옴, 이름·노래를 잊는 순서, 한길의 이름은 6장에서 처음
+for (const c of chapters) {
+  const before = c.quests.slice(0, -1).flatMap((q) => [q.offer, q.done, ...(q.clue || [])]).join(' ') + c.quests.at(-1).offer;
+  ok(before.includes('불씨'), `${c.title} 불씨가 어디서 났는지`);
+  const all = JSON.stringify(c);
+  ok(c.chapter >= 6 || !all.includes('한길'), `${c.title}에서 한길의 이름이 먼저 나옴`);
+  ok(c.chapter >= 4 || !/이름이 뭐|이름 자리/.test(JSON.stringify(c.npcTalk)), `${c.title} 이름을 바치기 전에 잊음`);
+}
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const open = async (all) => {
   const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
@@ -99,7 +107,14 @@ const legendThrough = async (page, E, tag) => {
       if (q.instant) break;
       await page.evaluate((q) => { const s = seolhwa.game.scene.getScene('map'); s.npcMenu.close(); for (const [m, n] of Object.entries(q.kill)) for (let i = 0; i < n; i++) s.story.killed(m); s.story.clearLines(); }, q);
       await talk(q.giver);
+      if (q.id === 'c2_crab') await page.evaluate(() => document.getElementById('toast').classList.remove('show'));
       ok(await press(q.turnIn), `${q.id} 알리기`);
+      if (q.id === 'c2_crab') { // 레벨이 올라도 알림이 대사를 가리지 않고, 창을 닫으면 나옴
+        await page.waitForTimeout(600);
+        ok(await page.evaluate(() => !document.getElementById('toast').classList.contains('show') && !!seolhwa.game.scene.getScene('map').lateToast), '대화 중에는 알림을 미룸');
+        await page.evaluate(() => seolhwa.game.scene.getScene('map').npcMenu.close());
+        ok(await page.waitForFunction(() => document.getElementById('toast').classList.contains('show'), null, { timeout: 5000 }).then(() => true, () => false), '창을 닫으면 알림이 나옴');
+      }
       ok(await page.evaluate((id) => seolhwa.game.scene.getScene('map').quests[id] === 'done', q.id), `${q.id} 마침`);
       await page.evaluate(() => seolhwa.game.scene.getScene('map').npcMenu.close());
     }
