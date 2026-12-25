@@ -48,6 +48,9 @@ export function skillDamageText(s, sk) {
     case 'heal':
       return `체력 ${Math.round(sk.healRatio * 100)}% + ${sk.hotMs / 1000}초 동안 ${Math.round((sk.hotRatio || 0) * 100)}%${sk.burstMul ? ` · 둘레에 약 ${n(sk.burstMul)}` : ''}`;
     case 'chain':
+    case 'swordRain':
+    case 'shadows':
+    case 'dragon':
       return `약 ${n(sk.damageMul)} × ${sk.hits - 1}번 + ${n(sk.lastDamageMul || sk.damageMul)}`;
     case 'spin':
       return `약 ${n(sk.damageMul)} × ${Math.floor(sk.spinMs / sk.tickMs)}번 (둘레 모두)`;
@@ -55,6 +58,10 @@ export function skillDamageText(s, sk) {
       return `약 ${n(sk.damageMul)} × 최대 ${sk.maxTargets}마리`;
     case 'ultimate':
       return `별 약 ${n(sk.damageMul)} × 7 + 끝 약 ${n(sk.finalDamageMul)}`;
+    case 'still':
+      return `약 ${n(sk.damageMul)} (둘레 모두 한꺼번에)`;
+    case 'heaven':
+      return `벼락 약 ${n(sk.damageMul)} × ${sk.waves} + 큰 칼 약 ${n(sk.finalDamageMul)}`;
     case 'stance':
       return `받아치면 약 ${n(sk.counterMul * s.cfg.impact.crit.damageMul)} (반드시 회심)`;
     case 'shout':

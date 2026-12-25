@@ -11,6 +11,7 @@ import {
 import { hitStar, slashMark } from './impactFx.js';
 import { artCrescent, artEarthBurst, artWindCrescent, artLightning, artShockRing, artDashStreak, artTiger, artStarBurst, ArtShield, artHeal } from './skillArt.js';
 import { swingPose } from './weaponPose.js';
+import { GRAND_KINDS } from './skillGrand.js';
 
 const A = (scene) => scene.d.game.fxImages.art; // 그림 크기(data/game.json fxImages.art)
 
@@ -49,6 +50,7 @@ export function chainMods(sk, i) {
 }
 
 export const SKILL_KINDS = {
+  ...GRAND_KINDS, // 레벨 42~50 무예(skillGrand.js)
   // 힘껏 베기(feedback_1015.md 1)
   powerSlash(scene, sk) {
     scene.attackWithAssist(sk);

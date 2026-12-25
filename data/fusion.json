@@ -297,7 +297,7 @@
       "black_bear": "earth",
       "big_dipper_long": "star",
       "sain": "tiger",
-      "seven_star": "star"
+      "seven_star": "star", "crab_pincer": "blade", "water_lamp": "breath", "imugi_yeoui": "breath", "goblin_fire": "qi", "wrestler_blade": "earth", "night_walker": "tiger"
     },
     "energyWords": {
       "blade": "예기",
@@ -330,7 +330,7 @@
       "scale": "비늘빛",
       "pincer": "집게",
       "ripple": "물결",
-      "waterspout": "물줄기"
+      "waterspout": "물줄기", "wisp": "도깨비불", "ribbon": "오색천", "eye": "야행", "wispPop": "푸른불", "slamRing": "북소리", "nightEye": "부릅눈"
     }
   },
   "training": {

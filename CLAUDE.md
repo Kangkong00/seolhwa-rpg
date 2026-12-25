@@ -84,6 +84,7 @@ docs/          문서 사본
 | [docs/spec/maps.md](docs/spec/maps.md) | 마을·들쥐굴 그림, 격자·지붕 가림(`occluders`), 맵 이동(`portals`)·던전 입구 표시, 닭장 마당 길 |
 | [docs/spec/story.md](docs/spec/story.md) | **이야기(2026-12-24)**: 게임 이름 「서낭길의 전설」, 서낭길 뜻, 첫 화면 전설, **1장 줄거리·의뢰 11개**, **2~7장 이야기·반전·결말 전체**(`data/story/`, 읽기용 `docs/story_book.md`) |
 | [docs/spec/chapter2_river.md](docs/spec/chapter2_river.md) | **2장 「강나루」 설계**(줄거리 확정, 그림 기다림): 줄거리·맵 7·몬스터 6, Flow 151~172(`docs/prompts_2026-12-24_chapter2.md`) |
+| [docs/spec/chapter3_market.md](docs/spec/chapter3_market.md) | **3장 「도깨비 장터」 싸움 자료**(그림 기다림): 몬스터 6·새 특기(샅바 잡기·등 뒤의 목소리·타는 땅)·칼 3·전리품 id |
 | [docs/spec/sound.md](docs/spec/sound.md) | 효과음(코드로 만든 소리, 파일로 바꾸는 방법, 아이폰 첫 터치), **배경음악**(`data/music.json` 악보) |
 | [docs/plan.md](docs/plan.md) | 개발 계획서 사본(최신본은 위 링크) |
 | [docs/handover_planning.md](docs/handover_planning.md) | 기획 대화 인수인계서(역할 나누기, 강콩과 일하는 방식, Flow 요령, 다음 할 일) |
@@ -161,6 +162,7 @@ docs/          문서 사본
 - [x] **1장 이야기 「산골 고을」**(`docs/spec/story.md` 3 "반영됨"): 의뢰 11개·단서 글·바뀌는 마을 사람 말·밝아지는 서낭나무·장 마무리 — 강콩 아이폰 확인 필요, 보상은 임시값
 - [x] **2~7장 이야기 끝까지**(`docs/spec/story.md` 4): 의뢰 42개·대사·장 마무리, 관리자 설정 탭 「이야기 1~7장 읽기」 — 장마다 그림이 오면 `ready: true`로 켬, 레벨·보상은 임시값. 2026-12-25 재검수로 앞뒤 맞춤(글을 고칠 때 `story.md` 4 "지킬 규칙"), 2장 배경음악 4곡도 준비됨
 - [x] **2장 싸움 미리 준비 + 3~7장 배경음악**(`docs/spec/chapter2_river.md` "싸움 자료", `sound.md`): 새 특기 4·칼 3·전리품 9·레벨 41~50은 `data/packs/ch2.json`(2장이 `ready`면 저절로 열림), 관리자 맵 탭 「미리 싸워 보기」, 곡 20개 — 강콩 아이폰 확인 필요, 숫자는 임시값
+- [x] **레벨 42~50 무예 6 + 3장 싸움 자료**(`docs/spec/skills_impact.md` 맨 아래, `chapter3_market.md`): 낙화검우·분신난무·수룡파·무음참·천지개벽·물 흐르듯은 2장과 함께 열림, 관리자 「나」 탭에서 미리 배우기 — 강콩 아이폰 확인 필요, 숫자는 임시값
 - [ ] 그림을 기다리는 것: 특수 무기 3자루(`feedback_1104.md` 4-3, 그림 12장), 약·술·음식·경옥고 등 아이콘, 10등급 마무리 그림, 방물장수 옆모습, 2장 「강나루」(`chapter2_river.md`, 그림 22장) → 3~7장(`docs/prompts_2026-12-25_chapter3.md`~`7.md`, 장마다 22장)
 
 ## 작업 규칙

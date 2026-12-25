@@ -202,6 +202,18 @@ const SYNTH = {
     tone(ctx, out, t + 0.12, 1.2, { type: 'sine', f0: 495 * p, f1: 440 * p, peak: 0.22, attack: 0.3 });
     tone(ctx, out, t + 0.5, 1, { type: 'sine', f0: 220 * p, f1: 196 * p, peak: 0.3, attack: 0.3 });
   },
+  // 둥: 씨름판 북
+  drum(ctx, out, t, p) {
+    tone(ctx, out, t, 0.42, { type: 'sine', f0: 150 * p, f1: 58 * p, peak: 1, attack: 0.003 });
+    tone(ctx, out, t, 0.16, { type: 'triangle', f0: 240 * p, f1: 110 * p, peak: 0.45, attack: 0.002 });
+    noise(ctx, out, t, 0.05, { type: 'lowpass', f0: 1400 * p, q: 0.7, peak: 0.5, attack: 0.001 });
+  },
+  // 등 뒤의 속삭임: 스치는 숨소리 셋과 낮게 어긋난 두 음
+  whisper(ctx, out, t, p) {
+    for (const [d, f] of [[0, 2600], [0.2, 1900], [0.44, 2300]]) noise(ctx, out, t + d, 0.24, { type: 'bandpass', f0: f * p, f1: f * 0.7 * p, q: 2.4, peak: 0.55, attack: 0.07 });
+    tone(ctx, out, t, 1, { type: 'sine', f0: 116 * p, f1: 104 * p, peak: 0.3, attack: 0.2 });
+    tone(ctx, out, t, 1, { type: 'sine', f0: 123 * p, f1: 111 * p, peak: 0.3, attack: 0.2 });
+  },
   // 딱: 단단한 것 두 개가 맞물림
   clack(ctx, out, t, p) {
     noise(ctx, out, t, 0.025, { type: 'highpass', f0: 2200 * p, q: 0.8, peak: 0.8, attack: 0.001 });

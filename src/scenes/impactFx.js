@@ -230,7 +230,98 @@ export function waterBurst(scene, x, y, radius, height, color = '#4fb8ff') {
   }
 }
 
+// 불길이 솟음(큰불 도깨비): 바깥 주황·속 노랑 불꽃이 확 치솟고 불티가 오름
+export function fireBurst(scene, x, y, radius, height) {
+  const g = scene.add.graphics().setDepth(y + 0.5);
+  const o = { k: 0 };
+  const seeds = Array.from({ length: 7 }, (_, i) => ({ dx: (i - 3) / 3.4, h: rnd(0.55, 1) * (1 - Math.abs(i - 3) * 0.13), p: rnd(0, 6) }));
+  scene.tweens.add({
+    targets: o,
+    k: 1,
+    duration: 480,
+    onUpdate: () => {
+      const up = Math.sin(Math.min(1, o.k * 1.6) * Math.PI * 0.5) * (1 - o.k * 0.35);
+      const a = o.k < 0.5 ? 1 : 1 - (o.k - 0.5) * 2;
+      g.clear();
+      for (const [m, c] of [[1, 0xff4a1a], [0.68, 0xff9a2e], [0.36, 0xffe58a]]) {
+        g.fillStyle(c, 0.9 * a);
+        for (const s of seeds) {
+          const bx = x + s.dx * radius;
+          const w = radius * 0.34 * m;
+          g.fillTriangle(bx - w, y, bx + w, y, bx + Math.sin(o.k * 16 + s.p) * 6, y - height * s.h * up * (0.5 + m * 0.5));
+        }
+        g.fillEllipse(x, y, radius * 2 * m, radius * 0.9 * m);
+      }
+    },
+    onComplete: () => g.destroy(),
+  });
+  for (let i = 0; i < 7; i++) {
+    const d = scene.add.circle(x + rnd(-1, 1) * radius * 0.7, y - 8, rnd(1.2, 2.4), i % 2 ? 0xffd34d : 0xff7a2a, 1).setDepth(y + 0.6).setBlendMode(Phaser.BlendModes.ADD);
+    scene.tweens.add({ targets: d, x: d.x + rnd(-14, 14), y: y - height * rnd(0.8, 1.5), alpha: 0, duration: rnd(420, 700), ease: 'Sine.easeOut', onComplete: () => d.destroy() });
+  }
+}
+
+// 부릅뜬 눈 하나: 가늘게 뜨였다 커졌다 감김(두억시니 야행도)
+function eyeBlink(scene, x, y, w, ms, tilt = 0) {
+  const g = scene.add.graphics({ x, y }).setDepth(TOP).setRotation(tilt);
+  const o = { k: 0 };
+  const draw = () => {
+    const open = Math.sin(Math.PI * Math.min(1, o.k * 1.02)) ** 0.6 || 0;
+    const h = w * 0.5 * open;
+    g.clear();
+    const lid = (s, c, a) => {
+      g.fillStyle(c, a);
+      const pts = [];
+      for (let i = 0; i <= 12; i++) pts.push({ x: -w * s + (2 * w * s * i) / 12, y: -Math.sin((i / 12) * Math.PI) * h * s });
+      for (let i = 12; i >= 0; i--) pts.push({ x: -w * s + (2 * w * s * i) / 12, y: Math.sin((i / 12) * Math.PI) * h * s });
+      g.fillPoints(pts, true);
+    };
+    lid(1.3, 0x2a0d4a, 0.8);
+    lid(1, 0xffd93a, 1);
+    g.fillStyle(0x1a0830, 1);
+    g.fillEllipse(0, 0, w * 0.28, h * 1.7);
+    g.fillStyle(0xffffff, 0.9);
+    g.fillCircle(-w * 0.2, -h * 0.35, w * 0.08 * open);
+  };
+  draw();
+  scene.tweens.add({ targets: o, k: 1, duration: ms, onUpdate: draw, onComplete: () => g.destroy() });
+}
+
+// 3장 칼의 흩날림(docs/spec/chapter3_market.md): 도깨비불·오색 천·눈
+const MARKET = {
+  // 도깨비불: 눈·입이 있는 작은 푸른 불이 갈지자로 떠오름
+  wisp(scene, x, y) {
+    const k = rnd(0.75, 1.25);
+    const g = scene.add.graphics({ x: x + rnd(-4, 4), y: y + rnd(-3, 3) }).setDepth(TOP - 1).setScale(k);
+    for (const [r, c, a] of [[8, 0x2f8fff, 0.35], [5, 0x59c8ff, 0.95], [3, 0xe6fbff, 1]]) {
+      g.fillStyle(c, a);
+      g.fillCircle(0, 0, r);
+      g.fillTriangle(-r * 0.8, -r * 0.4, r * 0.8, -r * 0.4, rnd(-1, 1), -r * 2.1);
+    }
+    g.fillStyle(0x123a7a, 1);
+    g.fillCircle(-1.4, -0.4, 0.8);
+    g.fillCircle(1.4, -0.4, 0.8);
+    const o = { k: 0 };
+    const x0 = g.x;
+    const y0 = g.y;
+    const s = Math.random() < 0.5 ? -1 : 1;
+    scene.tweens.add({ targets: o, k: 1, duration: rnd(560, 800), onUpdate: () => g.setPosition(x0 + Math.sin(o.k * 9) * 6 * s, y0 - 24 * o.k).setAlpha(o.k < 0.6 ? 1 : 1 - (o.k - 0.6) / 0.4), onComplete: () => g.destroy() });
+  },
+  // 오색 천: 다섯 빛깔 천 조각이 나부낌
+  ribbon(scene, x, y) {
+    const c = [0xd83a34, 0xf2c230, 0x2f6fd0, 0xf6f2e6, 0x2f9a5a][Math.floor(Math.random() * 5)];
+    const d = scene.add.rectangle(x + rnd(-4, 4), y + rnd(-4, 4), rnd(9, 13), 3.4, c, 1).setDepth(TOP - 1).setAngle(rnd(-60, 60));
+    scene.tweens.add({ targets: d, scaleY: -1, duration: 150, yoyo: true, repeat: 2, ease: 'Sine.easeInOut' });
+    scene.tweens.add({ targets: d, x: d.x + rnd(-22, 22), y: d.y + rnd(6, 22), angle: d.angle + rnd(-140, 140), alpha: 0, duration: rnd(620, 900), ease: 'Quad.easeIn', onComplete: () => d.destroy() });
+  },
+  // 눈: 어둠 속에서 노란 눈이 떴다 감김
+  eye(scene, x, y) {
+    eyeBlink(scene, x + rnd(-5, 5), y + rnd(-5, 5), rnd(5, 8), rnd(380, 560), rnd(-0.4, 0.4));
+  },
+};
+
 export function trailParticle(scene, x, y, kind, color) {
+  if (MARKET[kind]) return MARKET[kind](scene, x, y);
   if (kind === 'star') {
     starDot(scene, x + rnd(-3, 3), y + rnd(-3, 3), rnd(3, 5), Math.random() < 0.5 ? '#ffffff' : '#9fc4ff', 420);
     return;
@@ -397,6 +488,89 @@ export function weaponHitFx(scene, kind, x, y, dir, color, k = 1) {
       waterBurst(scene, x, y + 16 * k, 17 * k, 48 * k, color);
       for (let i = 0; i < 6; i++) WATER.scale(scene, x + rnd(-10, 10), y + rnd(-14, 8));
       break;
+    case 'wispPop': {
+      // 도깨비불검: 푸른 불길이 확 일고 작은 도깨비불 넷이 튀어나옴
+      const g = scene.add.graphics().setDepth(TOP).setBlendMode(Phaser.BlendModes.ADD);
+      const o = { k: 0 };
+      scene.tweens.add({
+        targets: o,
+        k: 1,
+        duration: 420,
+        onUpdate: () => {
+          const a = 1 - o.k;
+          g.clear();
+          for (const [m, c] of [[1, 0x2f7cff], [0.62, 0x7fdcff], [0.3, 0xffffff]]) {
+            g.fillStyle(c, 0.85 * a);
+            for (let i = 0; i < 7; i++) {
+              const an = (i / 7) * Math.PI * 2 + o.k * 1.6;
+              const r = (12 + 22 * o.k) * k * m;
+              g.fillTriangle(x + Math.cos(an - 0.35) * r * 0.45, y + Math.sin(an - 0.35) * r * 0.45, x + Math.cos(an + 0.35) * r * 0.45, y + Math.sin(an + 0.35) * r * 0.45, x + Math.cos(an + 0.3) * r * 1.35, y + Math.sin(an + 0.3) * r * 1.35 - 5);
+            }
+          }
+        },
+        onComplete: () => g.destroy(),
+      });
+      for (let i = 0; i < 4; i++) MARKET.wisp(scene, x + Math.cos(i * 1.57) * 18 * k, y + Math.sin(i * 1.57) * 12 * k);
+      if (scene.sfx) scene.sfx.play('fireWhoosh');
+      break;
+    }
+    case 'slamRing': {
+      // 씨름꾼 대도: '둥' 북소리와 함께 땅에 두꺼운 울림 고리 둘, 흙먼지와 오색 천
+      const gy = y + 16;
+      for (let n = 0; n < 2; n++) {
+        const g = scene.add.graphics().setDepth(-0.7);
+        const o = { k: 0 };
+        scene.tweens.add({
+          targets: o,
+          k: 1,
+          delay: n * 90,
+          duration: 380,
+          ease: 'Cubic.easeOut',
+          onUpdate: () => {
+            const r = (10 + 34 * o.k) * k;
+            g.clear();
+            g.lineStyle(9 * (1 - o.k) + 1, 0x6a3a14, 0.7 * (1 - o.k));
+            g.strokeEllipse(x, gy, r * 2, r * 1.1);
+            g.lineStyle(4 * (1 - o.k) + 1, 0xffd08a, 1 - o.k);
+            g.strokeEllipse(x, gy, r * 1.9, r * 1.02);
+          },
+          onComplete: () => g.destroy(),
+        });
+      }
+      smokeBurst(scene, x, gy, { smokeColor: '#c8a878', smokeCount: 9, smokeMs: 480 });
+      for (let i = 0; i < 5; i++) MARKET.ribbon(scene, x + rnd(-12, 12) * k, y + rnd(-10, 6));
+      if (scene.sfx) scene.sfx.play('drum');
+      scene.cameras.main.shake(140, 0.005);
+      break;
+    }
+    case 'nightEye': {
+      // 두억시니 야행도: 보랏빛으로 찢긴 자리에서 큰 눈이 부릅뜨고, 작은 눈 둘이 따라 뜸
+      const g = scene.add.graphics().setDepth(TOP - 1);
+      const o = { k: 0 };
+      const up = dir === 'up' || dir === 'down' ? 0.5 : -0.5;
+      const vx = Math.cos(up) * 34 * k;
+      const vy = Math.sin(up) * 34 * k;
+      scene.tweens.add({
+        targets: o,
+        k: 1,
+        duration: 460,
+        onUpdate: () => {
+          const w = 9 * k * (1 - o.k);
+          g.clear();
+          for (const [m, c] of [[1.7, 0x5a1a9a], [1, 0x1a0630]]) {
+            g.fillStyle(c, 0.85 * (1 - o.k * 0.6));
+            g.fillPoints([{ x: x - vx, y: y - vy }, { x: x + Math.sin(up) * w * m, y: y - Math.cos(up) * w * m }, { x: x + vx, y: y + vy }, { x: x - Math.sin(up) * w * m, y: y + Math.cos(up) * w * m }], true);
+          }
+        },
+        onComplete: () => g.destroy(),
+      });
+      eyeBlink(scene, x, y, 15 * k, 420, up);
+      scene.time.delayedCall(90, () => {
+        eyeBlink(scene, x - vx * 0.8, y - vy * 0.8 - 6, 7 * k, 340, up);
+        eyeBlink(scene, x + vx * 0.8, y + vy * 0.8 - 6, 7 * k, 340, up);
+      });
+      break;
+    }
     case 'bigShake':
       scene.cameras.main.shake(200, 0.009);
       smokeBurst(scene, x, y + 14, { smokeColor: '#b49a72', smokeCount: 6, smokeMs: 420 });

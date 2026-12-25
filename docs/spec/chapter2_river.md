@@ -60,7 +60,7 @@
 | 이무기 여의도 | `imugi_yeoui` | 50 | 900 | 160,000푼 + 이무기 비늘 1 | 흩날림 비늘빛, 맞힘 물줄기가 솟음 |
 
 - 그림 파일 이름: 몬스터 `assets/monsters/<id>/`(front·back·side + `_step`, 위 표의 id), 칼 `assets/weapons/<id>.png` + 아이콘 `assets/items/icons/<id>.png`, 전리품 아이콘 `loot_crab_meat`·`loot_crab_shell`·`loot_iron_claw`·`loot_wet_cloth`·`loot_water_bead`·`loot_eternal_lamp`·`loot_turtle_shell`·`loot_pearl`·`loot_imugi_scale`. 칼 그림이 오면 `tipFromGrip`과 `weapongrip.py` 다시.
-- 시험: `node tools/test/packplay.mjs [그림 폴더]`. 숫자는 모두 임시값, 실제로 길게 해 본 균형은 확인 필요.
+- 시험: `node tools/test/packplay.mjs 2 [그림 폴더]`. 숫자는 모두 임시값, 실제로 길게 해 본 균형은 확인 필요.
 
 ## 강콩이 정할 것
 

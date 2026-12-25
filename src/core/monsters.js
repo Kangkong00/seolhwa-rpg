@@ -252,7 +252,9 @@ function inSweep(m, mv, target) {
 //  shoot  — 여우불 날리기(count개를 부채꼴 spreadDeg로, speed·life·radius·damage)
 //  roar   — 포효(반경 안이면 rootMs 동안 못 움직임 + damage)
 //  pillar — 물기둥(땅에 표시가 뜨고 delayMs 뒤 솟음: 첫 기둥은 주인공 자리, 나머지는 둘레 spread 안. count개, gapMs씩 늦게)
-//  vanish · guard · strafe는 updateMove(아래 HOLD)
+//           stayMs가 있으면 솟은 자리가 그동안 타올라, 서 있으면 tickMs마다 stayDamage(3장 큰불 도깨비)
+//  grab   — 샅바 잡기(3장 왼다리 장사): 앞에 있으면 잡아 등 뒤로 메다꽂음(+ rootMs). 헛잡으면 missMs 비틀, 왼쪽(약한 다리)으로 돌아 피하면 weakMs
+//  vanish · guard · strafe · lure는 updateMove(아래 HOLD)
 // 반환: { ev: 주인공에게 닿은 일(없으면 null), spawn: [{ type, clone }], shots: [...], pillars: [...] }
 function actMove(m, def, mv, target, rng) {
   const out = { ev: null, spawn: [], shots: [], pillars: [] };
@@ -260,6 +262,20 @@ function actMove(m, def, mv, target, rng) {
     if (inSweep(m, mv, target)) {
       m.calmMs = 0;
       out.ev = { type: 'bite', damage: mv.damage, dir: dirToward(m, target), knockbackPx: mv.knockbackPx || 0 };
+    }
+  } else if (mv.kind === 'grab') {
+    const dx = target.x - m.x;
+    const dy = target.y - m.y;
+    const [fx, fy] = VEC[m.facing];
+    const weak = dx * fy - dy * fx > 0.6 * Math.hypot(dx, dy); // 몬스터의 왼쪽으로 돌아감
+    const front = dx * fx + dy * fy >= 0.5 * Math.hypot(dx, dy); // 두 팔이 닿는 앞쪽만(옆으로 비키면 헛잡음)
+    if (!weak && front && inSweep(m, mv, target)) {
+      m.calmMs = 0;
+      const back = { up: 'down', down: 'up', left: 'right', right: 'left' }[dirToward(m, target)];
+      out.ev = { type: 'bite', damage: mv.damage, dir: back, knockbackPx: mv.knockbackPx || 0, rootMs: mv.rootMs, rootText: mv.rootText };
+    } else {
+      m.stunMs = Math.max(m.stunMs || 0, weak ? mv.weakMs : mv.missMs);
+      out.note = { text: weak ? mv.weakText : mv.missText, ms: m.stunMs };
     }
   } else if (mv.kind === 'summon') {
     for (let i = 0; i < mv.count; i++) out.spawn.push({ type: mv.monster, clone: false });
@@ -283,7 +299,7 @@ function actMove(m, def, mv, target, rng) {
       const a = turn + (Math.PI * 2 * i) / Math.max(1, mv.count - 1);
       const r = i === 0 ? 0 : mv.spread * (0.6 + 0.4 * rng());
       const ms = mv.delayMs + i * (mv.gapMs || 0);
-      out.pillars.push({ x: target.x + Math.cos(a) * r, y: target.y + Math.sin(a) * r * 0.6, ms, totalMs: ms, radius: mv.radius, damage: mv.damage, knockbackPx: mv.knockbackPx || 0, color: mv.color, sound: mv.hitSound, owner: m.id });
+      out.pillars.push({ x: target.x + Math.cos(a) * r, y: target.y + Math.sin(a) * r * 0.6, ms, totalMs: ms, radius: mv.radius, damage: mv.damage, knockbackPx: mv.knockbackPx || 0, color: mv.color, sound: mv.hitSound, owner: m.id, look: mv.look, stayMs: mv.stayMs || 0, stayDamage: mv.stayDamage || 0, tickMs: mv.tickMs || 500 });
     }
   }
   return out;
@@ -293,6 +309,9 @@ function actMove(m, def, mv, target, rng) {
 //  vanish — 사라졌다가 주인공 곁(distance)에 나타나 곧 덮침. 사라진 동안은 맞지 않음
 //  guard  — 웅크림: 움직이지 않고 받는 데미지가 damageMul배
 //  strafe — 옆걸음: 주인공을 보면서 옆으로 빠르게 비켜 섬(speed)
+//  lure   — 등 뒤의 목소리(3장 두억시니): 주인공 등 뒤 distance에 서서 부름. graceMs 뒤부터 그쪽을 돌아보면(target.facing) 크게 다치고,
+//           ms 동안 돌아보지 않으면 두억시니가 missMs 비틀
+// start·step·end가 돌려준 것(actMove 꼴)은 그대로 밖으로 나감
 const HOLD = {
   vanish: {
     start(m) { m.hidden = true; },
@@ -332,6 +351,35 @@ const HOLD = {
     },
     end() {},
   },
+  lure: {
+    start(m, mv, target, rng, def, map, reach) {
+      const [fx, fy] = VEC[target.facing] || [0, 1];
+      for (const k of [1, 0.75, 0.5]) {
+        const x = target.x - fx * mv.distance * k;
+        const y = target.y - fy * mv.distance * k;
+        if (!canStand(map, reach, def, x, y)) continue;
+        m.blinkFrom = { x: m.x, y: m.y };
+        m.blinkCount += 1;
+        m.x = x;
+        m.y = y;
+        m.knockLeft = 0;
+        break;
+      }
+      m.facing = towardPoint(m, target.x, target.y);
+      return { ev: null, note: { text: mv.callText, ms: mv.ms, warn: mv.warnText } };
+    },
+    step(m, mv, def, map, dtMs, target) {
+      m.facing = towardPoint(m, target.x, target.y);
+      if (mv.ms - m.move.ms < mv.graceMs || !target.facing) return null;
+      if (Math.hypot(target.x - m.x, target.y - m.y) > mv.radius || dirToward(target, m) !== target.facing) return null;
+      m.calmMs = 0;
+      return { ev: { type: 'bite', damage: mv.damage, dir: dirToward(m, target), knockbackPx: mv.knockbackPx || 0, rootMs: mv.rootMs, rootText: mv.rootText } };
+    },
+    end(m, mv) {
+      m.stunMs = Math.max(m.stunMs || 0, mv.missMs);
+      return { ev: null, note: { text: mv.missText, ms: mv.missMs } };
+    },
+  },
 };
 
 // 특기를 끊음(포기·멈칫). 숨거나 웅크린 것도 함께 풂
@@ -350,12 +398,18 @@ function updateMove(m, def, map, dtMs, target, rng, reach) {
     return ev ? { ev, spawn: [], shots: [] } : null;
   }
   m.move.ms -= dtMs;
-  if (hold && m.move.state === mv.kind && hold.step) hold.step(m, mv, def, map, dtMs, target);
+  if (hold && m.move.state === mv.kind && hold.step) {
+    const out = hold.step(m, mv, def, map, dtMs, target);
+    if (out) {
+      stopMove(m);
+      return out;
+    }
+  }
   if (m.move.ms > 0) return null;
   if (hold && m.move.state === mv.kind) {
-    hold.end(m, mv, def, map, target, rng, reach);
+    const out = hold.end(m, mv, def, map, target, rng, reach);
     stopMove(m);
-    return null;
+    return out || null;
   }
   if (m.move.state === 'windup') {
     m.moveCount += 1;
@@ -370,8 +424,7 @@ function updateMove(m, def, map, dtMs, target, rng, reach) {
     if (hold) {
       m.move.state = mv.kind;
       m.move.ms = mv.ms;
-      hold.start(m, mv, target, rng);
-      return null;
+      return hold.start(m, mv, target, rng, def, map, reach) || null;
     }
     m.move.state = 'act';
     m.move.hitsLeft = (mv.hits || 1) - 1;
@@ -624,6 +677,19 @@ function updatePillars(pillars, dtMs, target) {
   return { hits, burst };
 }
 
+// 타는 땅(stayMs가 있는 기둥이 남긴 불): tickMs마다 그 위의 주인공에게 데미지. 반환: 맞음 목록
+function updatePools(pools, dtMs, target) {
+  const hits = [];
+  for (const p of pools) {
+    p.ms -= dtMs;
+    p.tick -= dtMs;
+    if (p.tick > 0) continue;
+    p.tick += p.tickMs;
+    if (target.alive && Math.hypot(target.x - p.x, (target.y - p.y) / 0.6) <= p.radius) hits.push({ damage: p.damage, dir: 'down', knockbackPx: 0, shot: true });
+  }
+  return hits.slice(0, 1); // 불이 겹친 자리도 한 번만
+}
+
 let nextShotId = 1;
 
 // 구역별 마릿수 관리: 처음엔 가득 채우고, 줄어들면 respawnMs 뒤에 한 마리씩 다시 생김.
@@ -644,6 +710,7 @@ export class MonsterSpawner {
     if (!this.reach.some((v) => v)) this.reach = null; // 시작 자리가 막힌 칸이면 따지지 않음
     this.monsters = [];
     this.shots = []; // 날아가는 여우불 { id, x, y, vx, vy, life, radius, damage, color }
+    this.pools = []; // 타는 땅 { id, x, y, ms, totalMs, tick, radius, damage, color, owner }
     this.pillars = []; // 솟을 물기둥 { id, x, y, ms, totalMs, radius, damage, color }
     this.timers = map.spawnZones.map(() => 0);
     map.spawnZones.forEach((zone, i) => {
@@ -740,6 +807,7 @@ export class MonsterSpawner {
     this.monsters = [];
     this.shots = [];
     this.pillars = [];
+    this.pools = [];
     return { removed, born: this.fill() };
   }
 
@@ -760,11 +828,13 @@ export class MonsterSpawner {
       }
     });
     const bites = [];
+    const notes = []; // 몬스터 머리 위 한마디 { monster, text, ms, warn }
     for (const m of [...this.monsters]) {
       const def = this.defs[m.type];
       const out = updateMonster(m, def, this.map, dtMs, target, this.rng, this.reach);
       if (!out) continue;
       if (out.ev) bites.push({ monster: m, ...out.ev });
+      if (out.note) notes.push({ monster: m, ...out.note });
       for (const sp of out.spawn || []) {
         const b = this.spawnNear(m, sp.type, sp.clone);
         if (b) born.push(b);
@@ -787,9 +857,12 @@ export class MonsterSpawner {
     const { hits, burst } = updatePillars(this.pillars, dtMs, target);
     for (const h of hits) bites.push({ monster: null, ...h });
     this.pillars = this.pillars.filter((p) => !p.dead);
+    for (const h of updatePools(this.pools, dtMs, target)) bites.push({ monster: null, ...h });
+    for (const p of burst) if (p.stayMs) this.pools.push({ id: p.id, x: p.x, y: p.y, ms: p.stayMs, totalMs: p.stayMs, tick: p.tickMs, tickMs: p.tickMs, radius: p.radius, damage: p.stayDamage, color: p.color, owner: p.owner });
+    this.pools = this.pools.filter((p) => p.ms > 0 && this.monsters.some((m) => m.id === p.owner));
     // 포기한 분신은 사라짐
     const gone = this.monsters.filter((m) => m.clone && m.hp <= 0);
     if (gone.length) this.monsters = this.monsters.filter((m) => !gone.includes(m));
-    return { born, bites, gone, burst };
+    return { born, bites, gone, burst, notes };
   }
 }

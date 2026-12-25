@@ -3,7 +3,7 @@
 import { loadImage, downscale } from './characterFrames.js';
 import { createMonsterShadow } from './shadow.js';
 import { HpBar } from '../ui/hpBar.js';
-import { smokeBurst, inkBurst, waterBurst, weaponHitFx } from './impactFx.js';
+import { smokeBurst, inkBurst, waterBurst, weaponHitFx, trailParticle } from './impactFx.js';
 import { shadeImage } from './shade.js';
 import { isEnraged } from '../core/monsters.js';
 
@@ -144,6 +144,16 @@ export class MonsterView {
         case 'song':
           angle = Math.sin(k * Math.PI * 4) * 5;
           sy *= 1 + 0.05 * k;
+          break;
+        case 'grab':
+          // 두 팔을 벌리고 낮게 다가섬
+          sx *= 1 + 0.16 * k;
+          sy *= 1 - 0.1 * k;
+          ox += shake;
+          break;
+        case 'haunt':
+          sy *= 1 - 0.3 * k;
+          ox += shake * 1.4;
           break;
         case 'sink':
           sy *= 1 - 0.55 * k;
@@ -335,6 +345,12 @@ export class MonsterView {
           onComplete: () => g.destroy(),
         });
       }
+    } else if (mv.style === 'grab') {
+      // 메다꽂기: 북소리와 함께 앞쪽 땅에 둥근 울림
+      weaponHitFx(scene, 'slamRing', m.x + Math.cos(base) * mv.radius * 0.5, m.y - 14 + Math.sin(base) * mv.radius * 0.3, m.facing, mv.color, 1.8);
+    } else if (mv.style === 'haunt') {
+      // 등 뒤의 목소리: 보랏빛 눈이 둘레에서 하나씩 뜸
+      for (let i = 0; i < 6; i++) scene.time.delayedCall(i * 120, () => trailParticle(scene, m.x + Math.cos(i * 1.05) * 34, m.y - this.def.height * 0.5 + Math.sin(i * 1.05) * 26, 'eye'));
     } else if (mv.style === 'sink') {
       waterBurst(scene, m.x, m.y, 18, this.def.height * 0.6, mv.color);
     } else if (mv.style === 'shock' || mv.style === 'howl' || mv.style === 'roar') {

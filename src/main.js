@@ -61,7 +61,7 @@ async function boot() {
   const chapters = await Promise.all([2, 3, 4, 5, 6, 7].map((n) => fetchJson(`data/story/ch${n}.json`))); // 2~7장(docs/spec/story.md 4)
   mergeChapters(quests, storyData, chapters);
   // 장마다의 싸움 자료(몬스터·칼·전리품·레벨 표). 장이 준비되기 전엔 관리자 창에서만 만남
-  mergePacks({ monsters, weapons, items, economy, npcs }, [await fetchJson('data/packs/ch2.json')], chapters);
+  mergePacks({ monsters, weapons, items, economy, npcs, skills }, await Promise.all([2, 3].map((n) => fetchJson(`data/packs/ch${n}.json`))), chapters);
   setSlotCount(game.skillSlots); // 무예 칸 수
   // 머리 장비 위치(옷·자세별, 모자 종류와 무관)
   const headAnchors = await fetchJson(items.headAnchors);

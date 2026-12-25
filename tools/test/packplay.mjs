@@ -1,7 +1,7 @@
 // 장마다의 싸움 자료 시험(docs/spec/chapter2_river.md "싸움 자료"): data/packs/chN.json, src/core/chapterPack.js, 새 특기 vanish·guard·strafe·pillar.
 // ① 규칙만: 특기마다 하는 일, 벽 안 뚫음, 자료 짝(전리품·칼·가게), 레벨 표 늘어남 ② 게임 안: 아직 안 열린 장은 레벨 40·가게에 없음,
 // 관리자 「미리 싸워 보기」, 사라진 동안 안 맞음·웅크리면 덜 아픔·물기둥 피하기, 새 칼 3자루 ③ 장이 준비된 셈 치면 레벨 50·가게에 나옴
-// 쓰는 법: python3 -m http.server 8123 & 을 켠 뒤 node tools/test/packplay.mjs [그림 폴더 — 주면 찍음]
+// 쓰는 법: python3 -m http.server 8123 & 을 켠 뒤 node tools/test/packplay.mjs [장 번호 2·3] [그림 폴더 — 주면 찍음]
 import { readFileSync } from 'node:fs';
 import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { parseMap } from '../../src/core/mapData.js';
@@ -10,21 +10,27 @@ import { MonsterSpawner } from '../../src/core/monsters.js';
 import { hitMonster, findTarget } from '../../src/core/combat.js';
 import { mergePacks } from '../../src/core/chapterPack.js';
 
-const OUT = process.argv[2];
+const N = Number(process.argv[2]) || 2;
+const OUT = process.argv[3];
 const read = (p) => JSON.parse(readFileSync(new URL(`../../${p}`, import.meta.url)));
 const bad = [];
 const ok = (c, m) => { if (!c) bad.push(m); };
-const tables = () => ({ monsters: read('data/monsters.json'), weapons: read('data/weapons.json'), items: read('data/items.json'), economy: read('data/economy.json'), npcs: read('data/npcs.json') });
-const pack = read('data/packs/ch2.json');
+const tables = () => ({ monsters: read('data/monsters.json'), weapons: read('data/weapons.json'), items: read('data/items.json'), economy: read('data/economy.json'), npcs: read('data/npcs.json'), skills: read('data/skills.json') });
+const packs = [2, 3].map((n) => read(`data/packs/ch${n}.json`));
+const pack = packs.find((p) => p.chapter === N);
+const CAP = 40 + 10 * (N - 1); // 이 장까지 열렸을 때 레벨 상한
+const BOSS = pack.monsters.filter((m) => m.boss).at(-1);
+const LAST = pack.weapons.at(-1).id;
 const chapters = [2, 3, 4, 5, 6, 7].map((n) => read(`data/story/ch${n}.json`));
 
 // ---------- ① 자료 ----------
 const open = tables();
-mergePacks(open, [pack], [{ ...chapters[0], ready: true }, ...chapters.slice(1)]);
+const upto = chapters.map((c) => (c.chapter <= N ? { ...c, ready: true } : c));
+mergePacks(open, packs, upto);
 const itemIds = new Set(open.items.items.map((i) => i.id));
 ok(itemIds.size === open.items.items.length, '물건 id 겹침');
 for (const m of pack.monsters) {
-  ok(chapters[0].monsters[m.id] === m.name, `${m.id} 이름이 이야기와 다름`);
+  ok(chapters[N - 2].monsters[m.id] === m.name, `${m.id} 이름이 이야기와 다름`);
   for (const d of m.drops) ok(itemIds.has(d.item), `${m.id} 전리품 ${d.item} 없음`);
   for (const mv of m.moves) ok(!mv.sound || read('data/sounds.json').sounds[mv.sound], `소리 ${mv.sound} 없음`);
 }
@@ -36,10 +42,10 @@ for (const n of open.npcs.npcs) if (n.shop) for (const s of [...n.shop.buys, ...
 const loot = pack.items.filter((i) => !i.slot).map((i) => i.id);
 for (const l of loot) ok(open.npcs.npcs.some((n) => n.shop && n.shop.buys.includes(l)), `${l} 사 주는 곳 없음`);
 const lv = open.economy.levels.expToNext;
-ok(lv.length === 49 && lv.every((v, i) => !i || v > lv[i - 1]), '레벨 표 50까지 늘어남');
+ok(lv.length === CAP - 1 && lv.every((v, i) => !i || v > lv[i - 1]), `레벨 표 ${CAP}까지 늘어남`);
 const shut = tables();
-mergePacks(shut, [pack], chapters);
-ok(shut.economy.levels.expToNext.length === 39 && !shut.npcs.npcs.some((n) => n.shop && n.shop.sells.some((s) => s.id === 'crab_pincer')), '준비 전인데 열림');
+mergePacks(shut, packs, chapters);
+ok(shut.economy.levels.expToNext.length === 39 && !shut.npcs.npcs.some((n) => n.shop && n.shop.sells.some((s) => s.id === LAST)), '준비 전인데 열림');
 ok(shut.monsters.monsters.filter((m) => m.isPreview).every((m) => !m.exp && !m.drops.length && !m.coins), '미리 보기에 보상이 있음');
 
 // ---------- ① 특기 ----------
@@ -50,7 +56,7 @@ const defs = Object.fromEntries(open.monsters.monsters.map((d) => [d.id, d]));
 for (const pm of pack.monsters) {
   const sp = new MonsterSpawner(map, defs, rng, open.monsters.bodyBox);
   sp.monsters = [];
-  const hero = { x: map.spawn.x, y: map.spawn.y - 40, alive: true };
+  const hero = { x: map.spawn.x, y: map.spawn.y - 40, alive: true, facing: 'down' };
   const m = sp.spawnAt(pm.id, hero.x, hero.y);
   ok(!!m, `${pm.id} 세우지 못함`);
   if (!m) continue;
@@ -78,7 +84,7 @@ for (const pm of pack.monsters) {
     if (m.stunMs > 0) ok(!m.guard && !m.hidden, `${pm.id} 멈칫인데 숨음·웅크림`);
   }
   for (const mv of pm.moves) {
-    const st = { vanish: 'vanish', guard: 'guard', strafe: 'strafe', charge: 'charge' }[mv.kind] || 'windup';
+    const st = { vanish: 'vanish', guard: 'guard', strafe: 'strafe', lure: 'lure', charge: 'charge' }[mv.kind] || 'windup';
     ok(saw.has(`${mv.kind}:${st}`), `${pm.id} ${mv.kind} 안 씀 (${[...saw]})`);
   }
   if (pm.id === 'imugi_boss') ok(pillars >= 30, `물기둥 ${pillars}`);
@@ -87,6 +93,50 @@ for (const pm of pack.monsters) {
   hero.alive = false;
   sp.update(16, hero);
   ok(!m.hidden && !m.guard && !m.move, `${pm.id} 포기 뒤에도 특기가 남음`);
+}
+
+// 3장: 샅바 잡기 — 앞이면 등 뒤로 메다꽂힘, 왼쪽으로 돌면 헛잡고 오래 비틀. 등 뒤의 목소리 — 돌아보면 맞고, 안 돌아보면 비틀. 타는 땅 — 서 있으면 여러 번
+if (N === 3) {
+  const run = (id, kind, move, ms = 6000) => {
+    const sp = new MonsterSpawner(map, defs, rng, open.monsters.bodyBox);
+    sp.monsters = [];
+    const hero = { x: map.spawn.x, y: map.spawn.y - 40, alive: true, facing: 'down' };
+    const m = sp.spawnAt(id, hero.x, hero.y);
+    hitMonster(m, 'up', 1, 0, 0);
+    const i = defs[id].moves.findIndex((v) => v.kind === kind);
+    m.moveTimers = m.moveTimers.map((_, k) => (k === i ? 0 : 1e9));
+    m.biteCooldown = 1e9;
+    m.stunMs = 0;
+    m.x = hero.x - 40; m.y = hero.y;
+    const got = { bites: [], notes: [], stun: 0 };
+    let used = false;
+    for (let t = 0; t < ms; t += 16) {
+      if (m.move && !used) { used = true; m.moveTimers = m.moveTimers.map(() => 1e9); }
+      move(hero, m, t);
+      const r = sp.update(16, hero);
+      got.bites.push(...r.bites);
+      got.notes.push(...r.notes.map((n) => n.text));
+      got.stun = Math.max(got.stun, m.stunMs || 0);
+    }
+    return { ...got, pools: sp.pools.length };
+  };
+  const g = defs.jangsa_boss.moves[0];
+  let r = run('jangsa_boss', 'grab', () => {}, 1500);
+  ok(r.bites.length === 1 && r.bites[0].damage === g.damage && r.bites[0].dir === 'left' && !r.stun, `샅바 잡기 앞 ${JSON.stringify(r)}`);
+  r = run('jangsa_boss', 'grab', (h, m) => { if (m.move) { h.x = m.x; h.y = m.y - 30; } }, 1500); // 오른쪽을 보는 장사의 왼쪽 = 위
+  ok(!r.bites.length && r.stun > 2000 && r.notes[0] === g.weakText, `왼다리 ${JSON.stringify(r)}`);
+  r = run('jangsa_boss', 'grab', (h, m) => { if (m.move) { h.x = m.x; h.y = m.y + 30; } }, 1500); // 오른쪽으로 돌면 짧게
+  ok(!r.bites.length && r.stun > 0 && r.stun <= g.missMs && r.notes[0] === g.missText, `헛잡기 ${JSON.stringify(r)}`);
+  const l = defs.dueok_boss.moves[0];
+  const back = { up: 'down', down: 'up', left: 'right', right: 'left' };
+  r = run('dueok_boss', 'lure', () => {}, 5000);
+  ok(!r.bites.length && r.stun > 2000 && r.notes.join() === [l.callText, l.missText].join(), `안 돌아봄 ${JSON.stringify(r)}`);
+  r = run('dueok_boss', 'lure', (h, m) => { if (m.move && m.move.state === 'lure') h.facing = back.down; }, 5000);
+  ok(r.bites.length === 1 && r.bites[0].damage === l.damage && r.stun < 100, `돌아봄 ${JSON.stringify(r)}`);
+  const f = defs.bigfire_boss.moves[0];
+  r = run('bigfire_boss', 'pillar', () => {}, 9000);
+  const burns = r.bites.filter((b) => b.damage === f.stayDamage).length;
+  ok(burns >= 5 && burns <= 9 && r.pools === 0, `타는 땅 ${burns}번, 남은 불 ${r.pools}`);
 }
 
 // ---------- ②③ 게임 안 ----------
@@ -103,7 +153,7 @@ const start = async (ready) => {
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error' || /devWatch|감시/.test(m.text())) errors.push(m.text()); });
-  if (ready) await page.route('**/data/story/ch2.json*', (r) => r.fulfill({ json: { ...chapters[0], ready: true } }));
+  if (ready) for (const c of chapters.filter((x) => x.chapter <= N)) await page.route(`**/data/story/ch${c.chapter}.json*`, (r) => r.fulfill({ json: { ...c, ready: true } }));
   await page.goto('http://localhost:8123/?nolegend');
   await page.waitForFunction(() => document.getElementById('loading').classList.contains('hide'), null, { timeout: 30000 });
   await page.waitForTimeout(1200);
@@ -166,14 +216,14 @@ for (const m of pack.monsters) {
   await page.waitForTimeout(500);
 }
 // 새 칼 3자루
-await page.evaluate(() => __s.spawnPreview('turtle_guard'));
+await page.evaluate((id) => __s.spawnPreview(id), pack.monsters[0].id);
 for (const w of pack.weapons) {
   await page.evaluate(async (id) => {
     __s.equip.equipped.weapon = id;
     await __s.setWeapon(id);
     __s.facing = 'right';
     const m = __s.spawner.monsters[0];
-    m.moveTimers = [1e9]; m.move = null; m.guard = 0; m.hp = m.maxHp; m.knockLeft = 0; m.stunMs = 5000; m.x = __s.pos.x + 38; m.y = __s.pos.y; m.biteCooldown = 1e9;
+    m.moveTimers = m.moveTimers.map(() => 1e9); m.move = null; m.guard = 0; m.hp = m.maxHp; m.knockLeft = 0; m.stunMs = 5000; m.x = __s.pos.x + 38; m.y = __s.pos.y; m.biteCooldown = 1e9;
   }, w.id);
   await page.waitForTimeout(200);
   const hp = await page.evaluate(() => { const h = __s.spawner.monsters[0].hp; __s.attackCooldown = 0; __s.attackWithAssist(); return h; });
@@ -187,15 +237,15 @@ for (const w of pack.weapons) {
 // 관리자 창에 보이는지
 await page.evaluate(() => { __s.d.adminPanel.show(); __s.d.adminPanel.tab = 'maps'; __s.d.adminPanel.render(); });
 const before = await page.evaluate(() => __s.spawner.monsters.length);
-await page.locator('.ad-row', { hasText: '★ 이무기' }).getByRole('button', { name: '나오게' }).click();
-await page.waitForFunction(() => document.querySelector('.ad-msg')?.textContent.includes('이무기가 나타났습니다'), null, { timeout: 8000 }).catch(() => ok(false, '관리자 단추로 이무기 안 나옴'));
+await page.locator('.ad-row', { hasText: `★ ${BOSS.name}` }).getByRole('button', { name: '나오게' }).click();
+await page.waitForFunction((n) => { const t = document.querySelector('.ad-msg')?.textContent || ''; return t.includes(n) && t.includes('나타났습니다'); }, BOSS.name, { timeout: 8000 }).catch(() => ok(false, '관리자 단추로 우두머리 안 나옴'));
 ok(await page.evaluate((n) => __s.spawner.monsters.length === n + 1, before), '관리자 단추: 마릿수');
 await shot('admin');
 const page2 = await start(true);
-ok(await page2.evaluate(() => __s.d.economy.levels.expToNext.length === 49 && !__s.monsterDefs.imugi_boss.isPreview && __s.d.npcs.npcs.find((n) => n.id === 'blacksmith').shop.sells.some((x) => x.id === 'imugi_yeoui')), '게임: 준비된 뒤 안 열림');
-ok(await page2.evaluate(() => { __s.setLevelNow(50); return __s.progress.level; }) === 50, '게임: 레벨 50 안 됨');
+ok(await page2.evaluate(([cap, boss, last]) => __s.d.economy.levels.expToNext.length === cap - 1 && !__s.monsterDefs[boss].isPreview && __s.d.npcs.npcs.find((n) => n.id === 'blacksmith').shop.sells.some((x) => x.id === last), [CAP, BOSS.id, LAST]), '게임: 열어도 레벨·가게 그대로');
+ok(await page2.evaluate((cap) => { __s.setLevelNow(cap); return __s.progress.level; }, CAP) === CAP, `게임: 레벨 ${CAP} 안 됨`);
 await browser.close();
 // 그림 파일이 없는 404는 준비된 셈 친 시험에서만 생김
 const real = errors.filter((e) => !/404/.test(e));
 if (bad.length || real.length) { console.log('실패\n' + [...new Set([...bad, ...real])].join('\n')); process.exit(1); }
-console.log(`통과: 몬스터 ${pack.monsters.length} · 특기 ${pack.monsters.reduce((a, m) => a + m.moves.length, 0)} · 칼 ${pack.weapons.length} · 전리품 ${loot.length}`);
+console.log(`통과(${N}장): 몬스터 ${pack.monsters.length} · 특기 ${pack.monsters.reduce((a, m) => a + m.moves.length, 0)} · 칼 ${pack.weapons.length} · 전리품 ${loot.length}`);

@@ -33,7 +33,7 @@ import { NpcMenu } from './npcMenu.js';
 import { DropView, makeDropTexture } from './dropView.js';
 import { PickupFeed } from './pickupFeed.js';
 import { josa } from '../ui/josa.js';
-import { crescentWave, WindRing, leafSwirl, CrescentShot } from './skillFx.js';
+import { crescentWave, WindRing, leafSwirl, CrescentShot, exclaim } from './skillFx.js';
 import { levelUpFx } from './levelUpFx.js';
 import { SwingTrail, inkSplash, strikeDust, weaponSmear } from './weaponFx.js';
 import { swingPose } from './weaponPose.js';
@@ -44,7 +44,7 @@ import { PortalFx } from './portalFx.js';
 import { showDamage } from './damageText.js';
 import { paintedWeapon } from '../core/paint.js';
 import { engravedWeapon, weaponEnergies } from '../core/engrave.js';
-import { hitStar, slashMark, weaponHitFx, trailParticle, sevenStar, waterBurst } from './impactFx.js';
+import { hitStar, slashMark, weaponHitFx, trailParticle, sevenStar, waterBurst, fireBurst } from './impactFx.js';
 import { AttackButton } from '../ui/attackButton.js';
 import { GridOverlay } from './gridOverlay.js';
 import { Hud } from '../ui/hud.js';
@@ -1058,7 +1058,13 @@ export class MapScene extends Phaser.Scene {
     const pr = this.d.getPixelRatio();
     const fxc = this.d.skills.fxCommon;
     const skillColor = o.color || this.skillFx.color || '#ffd75e';
-    showDamage(this, target.x, target.y - def.height - 2, result.damage, fx, pr, roll.crit ? 'crit' : o.kind || 'hit', isSkill ? { scale: fxc.numberScale, stroke: skillColor } : null);
+    // 여러 번 맞히는 무예(gather): 숫자를 모았다가 다음 숫자에 합쳐 보임 — 숫자가 연출을 덮지 않게. 쓰러지면 바로 보임
+    const held = target.numberHeld && this.time.now - target.numberHeld.at < 1500 ? target.numberHeld.n : 0;
+    if (o.gather && !result.killed) target.numberHeld = { n: held + result.damage, at: this.time.now };
+    else {
+      target.numberHeld = null;
+      showDamage(this, target.x, target.y - def.height - 2, held + result.damage, fx, pr, roll.crit ? 'crit' : o.kind || 'hit', isSkill ? { scale: fxc.numberScale, stroke: skillColor } : null);
+    }
     // 무기 구간(fxTier)마다 섬광·베인 자국·먹 방울이 커짐
     const w = this.canSwing ? this.weaponDef : null;
     const tier = (w && w.fx && w.fx.fxTier) || 1;
@@ -1641,7 +1647,7 @@ export class MapScene extends Phaser.Scene {
 
   // 보통 무예 + 지금 가진 합친 무예
   ownSkills() {
-    return [...this.d.skills.skills, ...this.d.learned.filter((id) => this.d.fused[id]).map((id) => this.d.fused[id])];
+    return [...this.d.skills.skills.filter((k) => !k.isPreview || this.d.learned.includes(k.id)), ...this.d.learned.filter((id) => this.d.fused[id]).map((id) => this.d.fused[id])];
   }
 
   fuseState() {
@@ -1956,9 +1962,28 @@ export class MapScene extends Phaser.Scene {
   // 솟을 물기둥 자리(spawner.pillars): 때가 가까울수록 차오르는 푸른 타원 — 보고 비켜 설 수 있게
   drawPillars() {
     const list = this.spawner.pillars || [];
-    if (!list.length && !this.pillarG) return;
+    const pools = this.spawner.pools || [];
+    if (!list.length && !pools.length && !this.pillarG) return;
     if (!this.pillarG) this.pillarG = this.add.graphics().setDepth(-0.75);
     const g = this.pillarG.clear();
+    // 타는 땅: 일렁이는 불꽃 자리(꺼질 때 옅어짐)
+    for (const p of pools) {
+      const a = Math.min(1, p.ms / 500);
+      const now = this.time.now / 110;
+      g.fillStyle(0x5a1408, 0.45 * a);
+      g.fillEllipse(p.x, p.y, p.radius * 2, p.radius * 1.2);
+      for (let i = 0; i < 9; i++) {
+        const an = i * 2.4 + p.id;
+        const r = p.radius * (0.2 + 0.7 * ((i * 0.37) % 1));
+        const fx = p.x + Math.cos(an) * r;
+        const fy = p.y + Math.sin(an) * r * 0.6;
+        const h = (11 + 6 * Math.sin(now + i * 1.7)) * a;
+        for (const [w, hh, c] of [[6, h, 0xff5a1f], [3.4, h * 0.66, 0xffc247]]) {
+          g.fillStyle(c, 0.9 * a);
+          g.fillTriangle(fx - w, fy, fx + w, fy, fx + Math.sin(now + i) * 3, fy - hh * 1.6);
+        }
+      }
+    }
     for (const p of list) {
       const k = 1 - Math.max(0, p.ms) / p.totalMs;
       const c = Phaser.Display.Color.HexStringToColor(p.color || '#4fb8ff').color;
@@ -2199,8 +2224,8 @@ export class MapScene extends Phaser.Scene {
     for (const v of this.npcViews) v.update(dt, this.progress.level, this.npcPanel.open);
 
     // 몬스터
-    const target = { x: this.pos.x, y: this.pos.y, alive: !this.dead && !this.transitioning };
-    const { born, bites, gone, burst } = this.spawner.update(dt, target);
+    const target = { x: this.pos.x, y: this.pos.y, alive: !this.dead && !this.transitioning, facing: this.facing };
+    const { born, bites, gone, burst, notes } = this.spawner.update(dt, target);
     for (const m of born) this.addMonsterView(m);
     for (const b of bites) this.onBitten(b);
     // 포기해 사라진 분신: 연기
@@ -2212,8 +2237,13 @@ export class MapScene extends Phaser.Scene {
     this.drawShots();
     this.drawPillars();
     for (const p of burst || []) {
-      waterBurst(this, p.x, p.y, p.radius, 74, p.color);
+      if (p.look === 'fire') fireBurst(this, p.x, p.y, p.radius, 60);
+      else waterBurst(this, p.x, p.y, p.radius, 74, p.color);
       this.sfx.play(p.sound || 'splash');
+    }
+    for (const n of notes || []) {
+      exclaim(this, n.monster.x, n.monster.y - this.monsterDefs[n.monster.type].height - 14, n.text, '#fff1b8', Math.min(1600, n.ms), this.d.getPixelRatio());
+      if (n.warn) this.toast.show(n.warn, 1600);
     }
     if (burst && burst.length) this.cameras.main.shake(90, 0.003);
     for (const m of this.spawner.monsters) {

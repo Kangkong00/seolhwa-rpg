@@ -27,24 +27,30 @@ export function pickOne(table, r, skip = []) {
   return list[list.length - 1].id;
 }
 
+// 궁극(칠성검무·천지개벽): 합칠 때 둘째로만
+export const isUltimate = (sk) => !!sk && (sk.kind === 'ultimate' || !!sk.ultimate);
+
 // 한 번 쓸 때 한 마리가 받는 데미지 배율 합(무예끼리 세기를 견주는 값)
 export function powerOf(sk, cfg) {
+  if (isUltimate(sk)) return cfg.ultimateAs.power;
   switch (sk.kind) {
     case 'heal': return sk.burstMul || 0;
-    case 'chain': return sk.damageMul * (sk.hits - 1) + (sk.lastDamageMul || sk.damageMul);
+    case 'chain':
+    case 'swordRain':
+    case 'shadows':
+    case 'dragon': return sk.damageMul * (sk.hits - 1) + (sk.lastDamageMul || sk.damageMul);
     case 'spin': return sk.damageMul * Math.floor(sk.spinMs / sk.tickMs);
     case 'stance': return sk.counterMul;
-    case 'ultimate': return cfg.ultimateAs.power;
     default: return sk.damageMul || 1;
   }
 }
 
 const levelOf = (sk) => (sk.requires && sk.requires.level) || 1;
-const coolOf = (sk, cfg) => (sk.kind === 'ultimate' ? cfg.ultimateAs.cooldownMs : sk.cooldownMs);
+const coolOf = (sk, cfg) => (isUltimate(sk) ? cfg.ultimateAs.cooldownMs : sk.cooldownMs);
 
 // 세기 상한: 같은 레벨까지의 보통 무예 가운데 가장 센 것 × (1 + capOver)
 export function powerCap(level, base, cfg) {
-  return Math.max(...base.filter((k) => k.type !== 'passive' && k.kind !== 'ultimate' && levelOf(k) <= level).map((k) => powerOf(k, cfg))) * (1 + cfg.capOver);
+  return Math.max(...base.filter((k) => k.type !== 'passive' && !isUltimate(k) && levelOf(k) <= level).map((k) => powerOf(k, cfg))) * (1 + cfg.capOver);
 }
 
 function scalePower(sk, mul) {
@@ -82,7 +88,7 @@ export function buildFused(rec, byId, base, cfg, rangeKeys) {
   let extra = 1;
   if (perks.includes('more')) {
     if (sk.kind === 'spin') sk.spinMs += sk.tickMs;
-    else if (sk.kind === 'chain') sk.hits += 1;
+    else if (['chain', 'swordRain', 'shadows', 'dragon'].includes(sk.kind)) sk.hits += 1;
     else { sk.echo = cfg.perk.echo; extra = 1 + cfg.perk.echo; }
   }
   sk.cooldownMs = Math.round(sk.cooldownMs);
@@ -128,14 +134,14 @@ const gradeIn = (st, id) => gradeOf(st.mastery[id] || 0, st.mc);
 export function mainOk(sk, st, cfg) {
   if (!sk || sk.type === 'passive' || !st.learned.includes(sk.id)) return '배우지 않은 무예';
   if (gradeIn(st, sk.id) < cfg.minGrade) return `숙련 ${cfg.minGrade}등급부터`;
-  if (sk.kind === 'ultimate') return '둘째로만 쓸 수 있음';
+  if (isUltimate(sk)) return '둘째로만 쓸 수 있음';
   if ((sk.gen || 0) >= cfg.maxGen) return `${cfg.maxGen}차까지`;
   return '';
 }
 
 export function subOk(sk, st, cfg) {
   const why = mainOk(sk, st, cfg);
-  return sk && sk.kind === 'ultimate' && why === '둘째로만 쓸 수 있음' ? '' : why;
+  return isUltimate(sk) && why === '둘째로만 쓸 수 있음' ? '' : why;
 }
 
 // 값: 엽전 + 우두머리 재료 1개(가진 것 가운데 앞 구간 것부터)

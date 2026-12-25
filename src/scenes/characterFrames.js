@@ -12,6 +12,7 @@ const FILES = ['front', 'front_step', 'back', 'back_step', 'side', 'side_step', 
 ];
 
 export function loadImage(url) {
+  if (!url) return Promise.resolve(null); // 그림이 없는 것(맨손 자세 등)은 부르지 않음
   return new Promise((resolve) => {
     const img = new Image();
     img.onload = () => resolve(img);

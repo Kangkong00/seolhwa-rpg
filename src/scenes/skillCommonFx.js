@@ -5,6 +5,7 @@
 // 빛 번짐(bloom)은 이 층(this.layer)에만, 무예를 쓰는 동안에만 켬. 평타 파편 등 무예 밖에서 그리는 것은 일반 층.
 // 기본은 fxCommon.bloom(false). 아이폰·사파리는 켜 두어도 자동으로 끔(10-21 아이폰에서 평타마다 화면이 검게 된 일).
 // 관리자 창 설정 탭 '빛 번짐'으로 이번 실행만 켜고 끔(scene.d.admin.bloom). 알갱이는 화면에 동시 maxParticles개까지.
+import { isUltimate } from '../core/fusion.js';
 import { hitStar, slashMark } from './impactFx.js';
 import { afterimage } from './skillFx.js';
 import { fxSprite, hasFx } from './fxSprite.js';
@@ -21,7 +22,7 @@ export function isAppleWebkit() {
 const NAME_FONT = '"Nanum Brush Script", "Gungsuh", "AppleMyungjo", "Apple SD Gothic Neo", serif';
 
 // 무예 kind마다 알갱이 모양: cloud 구름(둥근), flame 불꽃, star 별, petal 꽃잎·잎, spark 불티(마름모)
-const SHAPE = { heal: 'cloud', spin: 'petal', multi: 'star', ultimate: 'star', dash: 'flame', powerSlash: 'flame', shout: 'cloud' };
+const SHAPE = { heal: 'cloud', spin: 'petal', multi: 'star', ultimate: 'star', dash: 'flame', powerSlash: 'flame', shout: 'cloud', swordRain: 'petal', shadows: 'flame', dragon: 'cloud', still: 'petal', heaven: 'star' };
 
 export class SkillCommonFx {
   constructor(scene, cfg) {
@@ -98,7 +99,7 @@ export class SkillCommonFx {
   start(sk, color) {
     const s = this.scene;
     const c = this.cfg;
-    const ult = sk.kind === 'ultimate';
+    const ult = isUltimate(sk);
     const pos = { x: s.pos.x, y: s.pos.y };
     const stage = (this.style && this.style.stage) || 0;
     this.cast = { sk, color, t: 0, holdMs: ult ? sk.durationMs + 400 : c.holdMs, ult, stage, style: this.style };
@@ -115,7 +116,7 @@ export class SkillCommonFx {
     if (sk.kind === 'dash' || sk.kind === 'chain') this.ghosts(color);
     else if (stage >= 1) this.ghosts(color, 1); // 원래 잔상이 없던 무예는 한 장(부담 4-4)
     if (stage >= 1) this.beam(pos, color);
-    if (ult) this.skyDipper(color);
+    if (sk.kind === 'ultimate') this.skyDipper(color); // 하늘 별자리는 칠성검무만
   }
 
   // 매 프레임: 무예가 끝나면 어둠을 걷고 끝 섬광

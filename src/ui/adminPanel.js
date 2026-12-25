@@ -204,6 +204,27 @@ export class AdminPanel {
     });
     learnAll.disabled = !left;
     body.appendChild(this.row('무예', learnAll));
+    // 다음 장 무예(data/packs/, 레벨 41부터): 열리기 전에 미리 배워 보고 되돌림
+    const early = s.d.skills.skills.filter((k) => k.isPreview);
+    if (early.length) {
+      const on = early.some((k) => s.learned.includes(k.id));
+      body.appendChild(this.row(`다음 장 무예 ${early.length}개`, this.btn(on ? '되돌리기' : '미리 배우기', () => {
+        const ids = early.map((k) => k.id);
+        if (on) {
+          for (let i = s.learned.length - 1; i >= 0; i--) if (ids.includes(s.learned[i])) s.learned.splice(i, 1);
+          for (let i = 0; i < s.skillSlots.length; i++) if (ids.includes(s.skillSlots[i])) s.skillSlots[i] = null;
+        } else {
+          for (const id of ids) if (!s.learned.includes(id)) s.learned.push(id);
+          const act = early.filter((k) => k.type !== 'passive');
+          act.forEach((k, i) => { s.skillSlots[s.skillSlots.length - act.length + i] = k.id; });
+        }
+        s.skills = s.ownSkills();
+        s.refreshAfterPassive();
+        s.refreshSkills();
+        s.save();
+        this.note(on ? '다음 장 무예를 되돌렸습니다' : '다음 장 무예를 배우고 뒤쪽 칸에 넣었습니다');
+      })));
+    }
     // 무기 새김 시험: 재료(칼 여러 자루·가죽·엽전)를 주고 새기기 창을 바로 엶
     body.appendChild(this.row('무기 새김', this.btn('재료 받고 새기기 열기', () => {
       for (const id of ['fox_fire', 'white_lotus', 'sain', 'iron_ring_great']) addItem(s.equip, s.itemDefs, id, 1);
@@ -395,7 +416,7 @@ export class AdminPanel {
     const s = this.s;
     const list = Object.values(s.monsterDefs).filter((m) => m.isPreview);
     if (!list.length) return;
-    body.appendChild(el('div', 'ad-group', '2장 몬스터와 미리 싸워 보기 (임시 그림)'));
+    body.appendChild(el('div', 'ad-group', '다음 장 몬스터와 미리 싸워 보기 (임시 그림)'));
     body.appendChild(el('div', 'ad-help', '몬스터가 사는 굴에서 누르면 곁에 나타납니다. 그림은 다른 몬스터를 빌린 것이고, 경험치와 전리품은 없습니다.'));
     for (const def of list) {
       body.appendChild(this.row(def.boss ? `★ ${def.name}` : def.name, this.btn('나오게', async () => {
