@@ -69,7 +69,7 @@ export function tierOfLevel(level, cfg) {
 
 // 이 몬스터를 숙련에 셀지: 분신(보상 없음) 안 셈, 우두머리는 늘 셈, 그 밖에는 내 구간 − countTiersBelow 구간 이상
 export function countsForMastery(monsterDef, monster, level, cfg) {
-  if (!monsterDef || (monster && monster.clone)) return false;
+  if (!monsterDef || monsterDef.isPreview || (monster && monster.clone)) return false; // 미리 싸워 보기(임시 그림)는 세지 않음
   if (monsterDef.boss) return true;
   return (monsterDef.tier || 1) >= tierOfLevel(level, cfg) - (cfg.countTiersBelow ?? 1);
 }

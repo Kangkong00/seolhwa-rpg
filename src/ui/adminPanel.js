@@ -321,7 +321,7 @@ export class AdminPanel {
     const give = el('button', 'ad-give');
     give.type = 'button';
     give.appendChild(itemIcon(def));
-    give.appendChild(el('span', 'ad-item-name', def.name));
+    give.appendChild(el('span', 'ad-item-name', def.isPreview ? `${def.name} (준비 중)` : def.name));
     give.addEventListener('click', () => this.give(def, def.slot ? 1 : this.qty || 1));
     cell.appendChild(give);
     if (def.slot) {
@@ -385,6 +385,22 @@ export class AdminPanel {
         if (n > 0) this.note(`${josa(bossName, '이', '가')} 나타났습니다`);
         else if (n === 0) this.note(`${josa(bossName, '은', '는')} 이미 있습니다`);
         else if (b.map) go(b.map);
+      })));
+    }
+    this.preview(body);
+  }
+
+  // 아직 안 열린 장의 몬스터와 미리 싸워 보기(임시 그림, 경험치·전리품 없음 — data/packs/)
+  preview(body) {
+    const s = this.s;
+    const list = Object.values(s.monsterDefs).filter((m) => m.isPreview);
+    if (!list.length) return;
+    body.appendChild(el('div', 'ad-group', '2장 몬스터와 미리 싸워 보기 (임시 그림)'));
+    body.appendChild(el('div', 'ad-help', '몬스터가 사는 굴에서 누르면 곁에 나타납니다. 그림은 다른 몬스터를 빌린 것이고, 경험치와 전리품은 없습니다.'));
+    for (const def of list) {
+      body.appendChild(this.row(def.boss ? `★ ${def.name}` : def.name, this.btn('나오게', async () => {
+        const ok = await s.spawnPreview(def.id);
+        this.note(ok ? `${josa(def.name, '이', '가')} 나타났습니다` : '여기서는 부를 수 없습니다 — 위에서 굴로 옮긴 뒤 눌러 주세요');
       })));
     }
   }

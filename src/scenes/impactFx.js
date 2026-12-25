@@ -165,12 +165,78 @@ const PAINT = {
   },
 };
 
+// 2장 칼의 흩날림(docs/spec/chapter2_river.md): 물방울·등불·비늘빛
+const WATER = {
+  // 물방울: 속이 빈 동그란 거품이 떠오르다 톡 터짐
+  bubble(scene, x, y) {
+    const r = rnd(2, 4.5);
+    const d = scene.add.circle(x + rnd(-4, 4), y + rnd(-4, 4), r, 0xffd8c4, 0.25).setStrokeStyle(1.2, 0xffffff, 0.95).setDepth(TOP - 1);
+    scene.tweens.add({ targets: d, x: d.x + rnd(-6, 6), y: d.y - rnd(10, 20), duration: rnd(380, 560), ease: 'Sine.easeOut', onComplete: () => {
+      scene.tweens.add({ targets: d, scale: 1.7, alpha: 0, duration: 90, onComplete: () => d.destroy() });
+    } });
+  },
+  // 등불: 따뜻한 불빛이 푸른 물빛 테를 두르고 천천히 떠감
+  lantern(scene, x, y) {
+    const halo = scene.add.circle(x, y, rnd(6, 8.5), 0x4fd0e8, 0.32).setDepth(TOP - 2).setBlendMode(Phaser.BlendModes.ADD);
+    const core = scene.add.ellipse(x, y, 4.5, 6, 0xffd27a, 1).setDepth(TOP - 1);
+    const to = { x: x + rnd(-14, 14), y: y - rnd(4, 14) };
+    scene.tweens.add({ targets: [halo, core], ...to, duration: 760, ease: 'Sine.easeInOut' });
+    scene.tweens.add({ targets: [halo, core], alpha: 0, scale: 0.5, delay: 380, duration: 380, onComplete: () => { halo.destroy(); core.destroy(); } });
+  },
+  // 비늘빛: 은빛·남청 마름모 비늘이 반짝이며 뒤집힘
+  scale(scene, x, y) {
+    const k = rnd(0.7, 1.2);
+    const c = ['#e8f6ff', '#6fd8ff', '#3f7cf0'][Math.floor(Math.random() * 3)];
+    const d = scene.add.polygon(x + rnd(-3, 3), y + rnd(-3, 3), [4 * k, 0, 8 * k, 5 * k, 4 * k, 10 * k, 0, 5 * k], hex(c), 0.95).setDepth(TOP - 1).setAngle(rnd(-40, 40));
+    scene.tweens.add({ targets: d, scaleX: -1, duration: 210, yoyo: true, repeat: 1, ease: 'Sine.easeInOut' });
+    scene.tweens.add({ targets: d, x: d.x + rnd(-14, 14), y: d.y + rnd(4, 16), alpha: 0, duration: rnd(560, 820), ease: 'Quad.easeIn', onComplete: () => d.destroy() });
+  },
+};
+
+// 물기둥이 솟음(이무기 특기·이무기 여의도): 흰 속·푸른 겉 물줄기 + 물방울 + 땅 물결 고리
+export function waterBurst(scene, x, y, radius, height, color = '#4fb8ff') {
+  const g = scene.add.graphics().setDepth(y + 0.5);
+  const ring = scene.add.graphics().setDepth(-0.7);
+  const c = hex(color);
+  const o = { k: 0 };
+  scene.tweens.add({
+    targets: o,
+    k: 1,
+    duration: 520,
+    onUpdate: () => {
+      const up = Math.sin(Math.min(1, o.k * 1.25) * Math.PI * 0.5) * (o.k < 0.55 ? 1 : 1 - (o.k - 0.55) / 0.6);
+      const a = o.k < 0.5 ? 1 : 1 - (o.k - 0.5) * 2;
+      g.clear();
+      for (const [w, h, col, al] of [[1, 1, c, 0.6], [0.66, 0.93, 0xa8ecff, 0.75], [0.3, 0.84, 0xffffff, 0.95]]) {
+        // 아래는 넓고 위는 좁은 물줄기, 꼭대기는 둥글게 퍼짐
+        const hw = radius * 0.5 * w;
+        const top = y - height * h * up;
+        g.fillStyle(col, al * a);
+        g.fillPoints([{ x: x - hw * 1.25, y }, { x: x - hw * 0.82, y: (y + top) / 2 }, { x: x - hw * 0.8, y: top }, { x: x + hw * 0.8, y: top }, { x: x + hw * 0.82, y: (y + top) / 2 }, { x: x + hw * 1.25, y }], true);
+        g.fillEllipse(x, top, hw * 2.1, hw * 1.1);
+        g.fillEllipse(x, y, hw * 2.6, hw * 1);
+      }
+      ring.clear();
+      ring.lineStyle(3.5 * (1 - o.k) + 0.5, 0xd8f6ff, 0.9 * (1 - o.k));
+      ring.strokeEllipse(x, y, radius * 2 * (0.4 + o.k), radius * 1.2 * (0.4 + o.k));
+    },
+    onComplete: () => { g.destroy(); ring.destroy(); },
+  });
+  for (let i = 0; i < 8; i++) {
+    const d = scene.add.circle(x + rnd(-6, 6), y - height * 0.7, rnd(1.5, 3), i % 3 ? 0xa8ecff : 0xffffff, 0.95).setDepth(y + 0.6);
+    const dx = rnd(-1, 1) * radius * 1.1;
+    scene.tweens.add({ targets: d, x: x + dx, duration: 520 });
+    scene.tweens.add({ targets: d, y: y - height * rnd(0.9, 1.25), duration: 200, ease: 'Quad.easeOut', onComplete: () => scene.tweens.add({ targets: d, y: y + rnd(-3, 6), alpha: 0.2, duration: 320, ease: 'Quad.easeIn', onComplete: () => d.destroy() }) });
+  }
+}
+
 export function trailParticle(scene, x, y, kind, color) {
   if (kind === 'star') {
     starDot(scene, x + rnd(-3, 3), y + rnd(-3, 3), rnd(3, 5), Math.random() < 0.5 ? '#ffffff' : '#9fc4ff', 420);
     return;
   }
   if (PAINT[kind]) return PAINT[kind](scene, x, y);
+  if (WATER[kind]) return WATER[kind](scene, x, y, color);
   const spec = {
     cloud: { c: '#ffffff', r: [3, 5], a: 0.55, ms: 600, dy: -8, grow: 2.2, add: false },
     petal: { c: '#ffc4dc', r: [2, 3], a: 0.9, ms: 800, dy: 12, grow: 1, add: false },
@@ -265,6 +331,72 @@ export function weaponHitFx(scene, kind, x, y, dir, color, k = 1) {
       smokeBurst(scene, x, gy, { smokeColor: '#b49a72', smokeCount: 5, smokeMs: 420 });
       break;
     }
+    case 'pincer': {
+      // 집게도: 위아래 두 줄 빛이 벌어졌다 맞물리고, 맞물린 순간 불티
+      const g = scene.add.graphics().setDepth(TOP).setBlendMode(Phaser.BlendModes.ADD);
+      const o = { k: 0 };
+      const turn = dir === 'up' || dir === 'down' ? Math.PI / 2 : 0;
+      scene.tweens.add({
+        targets: o,
+        k: 1,
+        duration: 340,
+        onUpdate: () => {
+          const shut = Math.min(1, o.k / 0.4);
+          const a = o.k < 0.4 ? 1 : 1 - (o.k - 0.4) / 0.6;
+          g.clear();
+          for (const s of [-1, 1]) {
+            const open = (1 - shut * shut) * 0.9;
+            for (const [w, col] of [[6 * k, hex(color)], [2.4 * k, 0xffffff]]) {
+              g.lineStyle(w * a, col, a);
+              g.beginPath();
+              for (let i = 0; i <= 10; i++) {
+                const u = i / 10;
+                const ang = turn + s * (open + Math.sin(u * Math.PI) * 0.75);
+                const r = (-22 + 44 * u) * k;
+                const bow = s * Math.sin(u * Math.PI) * 13 * k * (0.35 + open);
+                const px = x + Math.cos(turn) * r - Math.sin(turn) * bow - Math.sin(ang) * open * 10 * s;
+                const py = y + Math.sin(turn) * r + Math.cos(turn) * bow + Math.cos(ang) * open * 10 * s;
+                if (i === 0) g.moveTo(px, py);
+                else g.lineTo(px, py);
+              }
+              g.strokePath();
+            }
+          }
+        },
+        onComplete: () => g.destroy(),
+      });
+      scene.time.delayedCall(130, () => {
+        weaponHitFx(scene, 'sparks', x, y, dir, color, k);
+        if (scene.sfx) scene.sfx.play('clack');
+      });
+      break;
+    }
+    case 'ripple':
+      // 물등검: 푸른 물결 고리 셋이 번지고 가운데 등불 하나가 떠오름
+      for (let n = 0; n < 3; n++) {
+        const g = scene.add.graphics().setDepth(TOP).setBlendMode(Phaser.BlendModes.ADD);
+        const o = { k: 0 };
+        scene.tweens.add({
+          targets: o,
+          k: 1,
+          delay: n * 90,
+          duration: 460,
+          ease: 'Cubic.easeOut',
+          onUpdate: () => {
+            g.clear();
+            g.lineStyle(3.5 * (1 - o.k) + 0.8, n % 2 ? 0xd8fbff : hex(color), 1 - o.k);
+            g.strokeEllipse(x, y + 6, (12 + 46 * o.k) * k, (6 + 24 * o.k) * k);
+          },
+          onComplete: () => g.destroy(),
+        });
+      }
+      for (let i = 0; i < 3; i++) WATER.lantern(scene, x + rnd(-8, 8), y + rnd(-6, 4));
+      break;
+    case 'waterspout':
+      // 이무기 여의도: 맞은 자리에서 물줄기가 솟고 비늘빛이 흩어짐
+      waterBurst(scene, x, y + 16 * k, 17 * k, 48 * k, color);
+      for (let i = 0; i < 6; i++) WATER.scale(scene, x + rnd(-10, 10), y + rnd(-14, 8));
+      break;
     case 'bigShake':
       scene.cameras.main.shake(200, 0.009);
       smokeBurst(scene, x, y + 14, { smokeColor: '#b49a72', smokeCount: 6, smokeMs: 420 });

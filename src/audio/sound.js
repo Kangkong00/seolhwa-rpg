@@ -190,6 +190,29 @@ const SYNTH = {
   poof(ctx, out, t, p) {
     noise(ctx, out, t, 0.18, { type: 'bandpass', f0: 900 * p, f1: 400 * p, q: 0.8, peak: 0.5, attack: 0.005 });
   },
+  // 첨벙: 낮은 물 덩어리 + 흩어지는 물방울
+  splash(ctx, out, t, p) {
+    noise(ctx, out, t, 0.32, { type: 'lowpass', f0: 1500 * p, f1: 320 * p, q: 0.8, peak: 0.8, attack: 0.01 });
+    noise(ctx, out, t + 0.06, 0.3, { type: 'bandpass', f0: 3400 * p, f1: 1800 * p, q: 1.4, peak: 0.3, attack: 0.04 });
+    tone(ctx, out, t, 0.16, { type: 'sine', f0: 210 * p, f1: 80 * p, peak: 0.6, attack: 0.004 });
+  },
+  // 뱃사공의 노래: 멀리서 우는 듯한 두 음이 스르르 내려감
+  song(ctx, out, t, p) {
+    tone(ctx, out, t, 1.3, { type: 'triangle', f0: 330 * p, f1: 294 * p, peak: 0.4, attack: 0.25 });
+    tone(ctx, out, t + 0.12, 1.2, { type: 'sine', f0: 495 * p, f1: 440 * p, peak: 0.22, attack: 0.3 });
+    tone(ctx, out, t + 0.5, 1, { type: 'sine', f0: 220 * p, f1: 196 * p, peak: 0.3, attack: 0.3 });
+  },
+  // 딱: 단단한 것 두 개가 맞물림
+  clack(ctx, out, t, p) {
+    noise(ctx, out, t, 0.025, { type: 'highpass', f0: 2200 * p, q: 0.8, peak: 0.8, attack: 0.001 });
+    tone(ctx, out, t, 0.09, { type: 'triangle', f0: 620 * p, f1: 340 * p, peak: 0.7, attack: 0.001 });
+    tone(ctx, out, t + 0.045, 0.07, { type: 'triangle', f0: 840 * p, f1: 520 * p, peak: 0.4, attack: 0.001 });
+  },
+  // 껍데기 맞음: 짧고 둔한 '톡'
+  shellHit(ctx, out, t, p) {
+    noise(ctx, out, t, 0.03, { type: 'bandpass', f0: 1700 * p, q: 1.2, peak: 0.7, attack: 0.001 });
+    tone(ctx, out, t, 0.08, { type: 'triangle', f0: 380 * p, f1: 210 * p, peak: 0.75, attack: 0.002 });
+  },
   // 주인공 물림: 둔탁한 소리 + 짧은 잡음
   playerHurt(ctx, out, t, p) {
     tone(ctx, out, t, 0.12, { type: 'sine', f0: 170 * p, f1: 80 * p, peak: 0.9, attack: 0.003 });

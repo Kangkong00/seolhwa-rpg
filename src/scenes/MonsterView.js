@@ -3,7 +3,7 @@
 import { loadImage, downscale } from './characterFrames.js';
 import { createMonsterShadow } from './shadow.js';
 import { HpBar } from '../ui/hpBar.js';
-import { smokeBurst, inkBurst } from './impactFx.js';
+import { smokeBurst, inkBurst, waterBurst, weaponHitFx } from './impactFx.js';
 import { shadeImage } from './shade.js';
 import { isEnraged } from '../core/monsters.js';
 
@@ -135,6 +135,20 @@ export class MonsterView {
         case 'smoke':
           ox += shake * 1.5;
           break;
+        case 'pinch':
+          // 큰 집게를 치켜들 듯 뒤로 젖히며 부풂
+          sy *= 1 + 0.12 * k;
+          sx *= 1 + 0.08 * k;
+          ox += shake;
+          break;
+        case 'song':
+          angle = Math.sin(k * Math.PI * 4) * 5;
+          sy *= 1 + 0.05 * k;
+          break;
+        case 'sink':
+          sy *= 1 - 0.55 * k;
+          sx *= 1 + 0.25 * k;
+          break;
         case 'fire':
           if (!this.flashing) this.sprite.setTint(0x9fd0ff).setTintMode(Phaser.TintModes.MULTIPLY);
           this.fireTint = true;
@@ -145,6 +159,23 @@ export class MonsterView {
     } else if (this.fireTint && !this.flashing) {
       this.fireTint = false;
       this.clearFlash();
+    }
+    // 웅크림(자라): 납작해지고 껍데기 빛 고리가 두름
+    if (m.guard && !this.dead) {
+      sy *= 0.72;
+      sx *= 1.1;
+    }
+    this.drawGuard(m, !!m.guard && !this.dead);
+    // 사라짐(물귀신): 몸·그림자·체력바를 감추고, 나타나는 순간 물보라
+    const gone = !!m.hidden;
+    if (gone !== !!this.wasHidden) {
+      this.wasHidden = gone;
+      this.sprite.setVisible(!gone);
+      this.shadow.setVisible(!gone);
+      if (!gone && !this.dead) {
+        waterBurst(this.sprite.scene, m.x, m.y, 16, this.def.height * 0.8, '#7fd8e8');
+        if (this.sprite.scene.sfx) this.sprite.scene.sfx.play('splash');
+      }
     }
     if (!this.dead) this.sprite.setAngle(angle);
     // 특기를 쓴 순간: 연출 + 소리
@@ -186,7 +217,7 @@ export class MonsterView {
     this.sprite.setPosition(m.x + ox, m.y + oy);
     this.sprite.setDepth(m.y);
     this.shadow.setPosition(m.x + ox, m.y + oy);
-    const showBar = this.hpBarCfg.monsterShowAlways || m.hp < m.maxHp || m.aggro;
+    const showBar = !gone && (this.hpBarCfg.monsterShowAlways || m.hp < m.maxHp || m.aggro);
     this.hpBar.set(m.x, m.y - this.def.height - this.hpBarCfg.gap, m.hp / m.maxHp, showBar);
   }
 
@@ -255,12 +286,14 @@ export class MonsterView {
             }
             return;
           }
-          const end = base - Math.PI / 2 + Math.PI * o.k;
+          // full(이무기 꼬리)은 한 바퀴, 아니면 바라보는 쪽 반 바퀴
+          const turn = mv.shape === 'full' ? Math.PI * 2 : Math.PI;
+          const end = base - Math.PI / 2 + turn * o.k;
           for (const [w, al, rr] of [[8, 0.35, mv.radius], [3, 0.9, mv.radius * 0.92]]) {
             g.lineStyle(w * (1 - o.k * 0.5), c, al * (1 - o.k * 0.6));
             g.beginPath();
-            for (let i = 0; i <= 16; i++) {
-              const a = base - Math.PI / 2 + (end - (base - Math.PI / 2)) * (i / 16);
+            for (let i = 0; i <= 28; i++) {
+              const a = base - Math.PI / 2 + (end - (base - Math.PI / 2)) * (i / 28);
               const px = cx + Math.cos(a) * rr;
               const py = cy + Math.sin(a) * rr * 0.55;
               if (i === 0) g.moveTo(px, py);
@@ -275,6 +308,35 @@ export class MonsterView {
         smokeBurst(scene, m.x + Math.cos(base) * mv.radius * 0.6, m.y + Math.sin(base) * mv.radius * 0.35, { smokeColor: '#c8b48c', smokeCount: 6, smokeMs: 420 });
         scene.cameras.main.shake(120, 0.003);
       }
+    } else if (mv.style === 'pinch') {
+      // 큰 집게: 앞에서 두 갈래가 '딱' 맞물리고 먼지가 튐
+      const d = mv.radius * 0.62;
+      const px = m.x + Math.cos(base) * d;
+      const py = m.y - this.def.height * 0.2 + Math.sin(base) * d * 0.6;
+      weaponHitFx(scene, 'pincer', px, py, m.facing, mv.color, 1.7);
+      smokeBurst(scene, px, py + 12, { smokeColor: '#c8b48c', smokeCount: 7, smokeMs: 420 });
+      scene.cameras.main.shake(140, 0.004);
+    } else if (mv.style === 'song') {
+      // 노래: 푸른 물결 고리가 닿는 데(radius)까지 천천히 번짐
+      for (let n = 0; n < 4; n++) {
+        const g = scene.add.graphics().setDepth(-0.8).setBlendMode(Phaser.BlendModes.ADD);
+        const o = { k: 0 };
+        scene.tweens.add({
+          targets: o,
+          k: 1,
+          delay: n * 170,
+          duration: 800,
+          ease: 'Sine.easeOut',
+          onUpdate: () => {
+            g.clear();
+            g.lineStyle(4 * (1 - o.k) + 1, c, 0.85 * (1 - o.k));
+            g.strokeEllipse(m.x, m.y, mv.radius * 2 * o.k, mv.radius * 1.2 * o.k);
+          },
+          onComplete: () => g.destroy(),
+        });
+      }
+    } else if (mv.style === 'sink') {
+      waterBurst(scene, m.x, m.y, 18, this.def.height * 0.6, mv.color);
     } else if (mv.style === 'shock' || mv.style === 'howl' || mv.style === 'roar') {
       // 고리가 퍼짐: 충격파(땅, radius까지), 울부짖음·포효(소리 고리 3개)
       const rings = mv.style === 'shock' ? 2 : 3;
@@ -308,6 +370,23 @@ export class MonsterView {
     }
   }
 
+  // 웅크린 껍데기 빛: 몸을 두른 고리 두 겹(남은 시간만큼 숨 쉬듯). 때려도 덜 아프다는 표시
+  drawGuard(m, on) {
+    if (!on) {
+      if (this.guardG) this.guardG.setVisible(false);
+      return;
+    }
+    const scene = this.sprite.scene;
+    if (!this.guardG) this.guardG = scene.add.graphics();
+    const h = this.def.height;
+    const beat = 0.5 + 0.5 * Math.sin(scene.time.now / 110);
+    this.guardG.clear().setVisible(true).setDepth(m.y + 0.04);
+    this.guardG.fillStyle(0x8fd8b0, 0.16 + 0.08 * beat);
+    this.guardG.fillEllipse(m.x, m.y - h * 0.34, h * 1.5, h * 1.02);
+    this.guardG.lineStyle(2.4, 0xc8ffe0, 0.65 + 0.3 * beat);
+    this.guardG.strokeEllipse(m.x, m.y - h * 0.34, h * 1.5, h * 1.02);
+  }
+
   // 구미호의 꼬리 9개 그림자: 몸 뒤 반투명 어두운 꼬리가 부채꼴로 일렁임
   drawTails(m, dtMs) {
     const scene = this.sprite.scene;
@@ -336,6 +415,7 @@ export class MonsterView {
   // 쓰러뜨림(docs/spec/skills_impact.md 1): 하얗게 번쩍 → 맞은 방향으로 flyPx 튕겨 날아가며 조금 돌고 → 흰 연기 폭발 후 사라짐
   dieFly(dir, k, flashMs) {
     this.dead = true;
+    this.drawGuard(null, false);
     if (this.tailsG) this.tailsG.setVisible(false);
     this.hpBar.set(0, 0, 0, false);
     this.flash(flashMs);
@@ -364,6 +444,7 @@ export class MonsterView {
   // 쓰러짐: 하얗게 번쩍인 뒤 뒤집히며 흐려져 사라짐
   die(ms, flashMs) {
     this.dead = true;
+    this.drawGuard(null, false);
     this.hpBar.set(0, 0, 0, false);
     this.flash(flashMs);
     const scene = this.sprite.scene;
@@ -393,6 +474,7 @@ export class MonsterView {
 
   destroy() {
     if (this.tailsG) this.tailsG.destroy();
+    if (this.guardG) this.guardG.destroy();
     this.hpBar.destroy();
     this.sprite.destroy();
     this.shadow.destroy();

@@ -45,7 +45,22 @@
 
 ## Claude Code가 할 일 (그림이 오면)
 
-맵 7·격자·입구 → 몬스터 6·특기(물귀신 사라지기·자라 웅크리기는 새로) → 레벨 40 → 50 → 무기·전리품·사람 → 의뢰와 대사 → 배경음악 4곡 + 우두머리 3 → 비 내리는 마무리 연출.
+맵 7·격자·입구 → 몬스터·칼·전리품 그림 넣기(아래 파일 이름) → `python3 tools/data/monster_side_width.py` → 나루 사람 4(칼 3자루 파는 곳을 바닷가 대장장이로 옮기기) → `data/story/ch2.json` `ready: true` → 비 내리는 마무리 연출. 특기·수치·레벨 표·칼 연출·의뢰·대사·배경음악은 준비됨.
+
+## 싸움 자료 반영됨 (2026-12-25, 그림 전에 미리)
+
+- 자료는 `data/packs/ch2.json` 하나(몬스터 6·칼 3·전리품 9·레벨 41~50·가게). `src/core/chapterPack.js`가 켤 때 본 표에 이어 붙임. **`ready: true`가 되기 전에는** 레벨 상한 40 그대로, 가게에 없음.
+- **미리 싸워 보기**: 관리자 창 맵 탭 맨 아래. 굴(몬스터가 사는 맵)에서 「나오게」를 누르면 곁에 나타남. 다른 몬스터 그림을 물들여 빌림(`preview`), 경험치·전리품·숙련 없음. 칼 3자루와 전리품은 물건 탭에 "(준비 중)"으로 있음.
+- 새 특기 4(`docs/spec/monsters.md` "2장 특기"): 사라지기 `vanish`, 웅크리기 `guard`, 옆걸음 `strafe`, 물기둥 `pillar`. 나머지는 있던 특기(내려찍기·돌진·부르기·포효 = 노래).
+
+| 칼 | id | 레벨 | 공격력 | 값 | 연출 |
+|---|---|---|---|---|---|
+| 집게도 | `crab_pincer` | 42 | 690 | 90,000푼 + 무쇠 집게발 1 | 흩날림 물방울, 맞힘 두 줄 빛이 '딱' 맞물림 |
+| 물등검 | `water_lamp` | 46 | 780 | 120,000푼 + 꺼지지 않는 등잔 1 | 흩날림 떠가는 등불, 맞힘 푸른 물결 고리 |
+| 이무기 여의도 | `imugi_yeoui` | 50 | 900 | 160,000푼 + 이무기 비늘 1 | 흩날림 비늘빛, 맞힘 물줄기가 솟음 |
+
+- 그림 파일 이름: 몬스터 `assets/monsters/<id>/`(front·back·side + `_step`, 위 표의 id), 칼 `assets/weapons/<id>.png` + 아이콘 `assets/items/icons/<id>.png`, 전리품 아이콘 `loot_crab_meat`·`loot_crab_shell`·`loot_iron_claw`·`loot_wet_cloth`·`loot_water_bead`·`loot_eternal_lamp`·`loot_turtle_shell`·`loot_pearl`·`loot_imugi_scale`. 칼 그림이 오면 `tipFromGrip`과 `weapongrip.py` 다시.
+- 시험: `node tools/test/packplay.mjs [그림 폴더]`. 숫자는 모두 임시값, 실제로 길게 해 본 균형은 확인 필요.
 
 ## 강콩이 정할 것
 

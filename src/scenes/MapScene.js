@@ -44,7 +44,7 @@ import { PortalFx } from './portalFx.js';
 import { showDamage } from './damageText.js';
 import { paintedWeapon } from '../core/paint.js';
 import { engravedWeapon, weaponEnergies } from '../core/engrave.js';
-import { hitStar, slashMark, weaponHitFx, trailParticle, sevenStar } from './impactFx.js';
+import { hitStar, slashMark, weaponHitFx, trailParticle, sevenStar, waterBurst } from './impactFx.js';
 import { AttackButton } from '../ui/attackButton.js';
 import { GridOverlay } from './gridOverlay.js';
 import { Hud } from '../ui/hud.js';
@@ -149,6 +149,7 @@ export class MapScene extends Phaser.Scene {
     this.regenAcc = 0;
     this.rootMs = 0; // 포효에 몸이 굳음
     this.act = null; // 오래 걸리는 무예(받아치기 자세 등)
+    this.pillarG = null; // 물기둥 자리 표시
     this.shotG = null; // 여우불 그림판(예전 맵 것은 장면이 끝날 때 지워짐 — 새로 만듦)
     this.shadeOn = false; // 무예 시전 어둡게 물들임
     this.expBatch = null; // 한꺼번에 얻은 경험치 합치기
@@ -768,10 +769,12 @@ export class MapScene extends Phaser.Scene {
     // 우두머리가 부르는 것(개왕 → 들개)도 미리
     for (const t of [...types]) for (const mv of (this.monsterDefs[t] && this.monsterDefs[t].moves) || []) if (mv.kind === 'summon') types.add(mv.monster);
     this.monsterTextures = {};
-    for (const t of types) {
-      const def = this.monsterDefs[t];
-      if (def) this.monsterTextures[t] = await loadMonsterTextures(this, def, this.d.monsters.canvas, this.pixelScale(), (sc) => this.outlineFor(sc, def.height, this.d.monsters.canvas.standHeight));
-    }
+    for (const t of types) await this.loadMonsterTexture(t);
+  }
+
+  async loadMonsterTexture(t) {
+    const def = this.monsterDefs[t];
+    if (def) this.monsterTextures[t] = await loadMonsterTextures(this, def, this.d.monsters.canvas, this.pixelScale(), (sc) => this.outlineFor(sc, def.height, this.d.monsters.canvas.standHeight));
   }
 
   addMonsterView(m) {
@@ -1030,6 +1033,7 @@ export class MapScene extends Phaser.Scene {
   //      forceCrit(받아치기), quiet(여러 마리를 한꺼번에 칠 때 — 멈춤·흔들림·맞음 소리는 부르는 쪽이 한 번만) }
   // 반환: { damage, killed, crit }
   impactHit(target, dir, damage, o = {}) {
+    if (target.hidden) return { damage: 0, killed: false, crit: false }; // 물속으로 사라진 물귀신은 맞지 않음
     const im = this.cfg.impact;
     const sfx = this.cfg.swingFx;
     const fx = this.cfg.hitFx;
@@ -1792,8 +1796,8 @@ export class MapScene extends Phaser.Scene {
     // 데미지 없는 포효(산군): 몸만 굳음
     if (!bite.damage && bite.rootMs) {
       this.rootMs = Math.max(this.rootMs || 0, bite.rootMs);
-      this.cancelRecall('포효에 귀환이 끊겼습니다');
-      this.toast.show('포효에 몸이 굳었습니다', 1200);
+      this.cancelRecall('귀환이 끊겼습니다');
+      this.toast.show(bite.rootText || '포효에 몸이 굳었습니다', 1200);
       return;
     }
     this.sfx.play('playerHurt');
@@ -1820,7 +1824,7 @@ export class MapScene extends Phaser.Scene {
     // 산군 포효: rootMs 동안 못 움직임
     if (bite.rootMs) {
       this.rootMs = Math.max(this.rootMs || 0, bite.rootMs);
-      this.toast.show('포효에 몸이 굳었습니다', 1200);
+      this.toast.show(bite.rootText || '포효에 몸이 굳었습니다', 1200);
     }
     if (result.killed) this.die();
     // 합친 무예 덧효과 「반격」: 잠깐 동안 문 몬스터에게 되갚음
@@ -1949,6 +1953,38 @@ export class MapScene extends Phaser.Scene {
     });
   }
 
+  // 솟을 물기둥 자리(spawner.pillars): 때가 가까울수록 차오르는 푸른 타원 — 보고 비켜 설 수 있게
+  drawPillars() {
+    const list = this.spawner.pillars || [];
+    if (!list.length && !this.pillarG) return;
+    if (!this.pillarG) this.pillarG = this.add.graphics().setDepth(-0.75);
+    const g = this.pillarG.clear();
+    for (const p of list) {
+      const k = 1 - Math.max(0, p.ms) / p.totalMs;
+      const c = Phaser.Display.Color.HexStringToColor(p.color || '#4fb8ff').color;
+      g.fillStyle(0x0c2a4a, 0.3);
+      g.fillEllipse(p.x, p.y, p.radius * 2, p.radius * 1.2);
+      g.fillStyle(c, 0.55);
+      g.fillEllipse(p.x, p.y, p.radius * 2 * k, p.radius * 1.2 * k);
+      g.lineStyle(2.5, k > 0.7 ? 0xffffff : c, 0.95);
+      g.strokeEllipse(p.x, p.y, p.radius * 2, p.radius * 1.2);
+    }
+  }
+
+  // 관리자 창 「미리 싸워 보기」: 이 맵에 없는 몬스터를 가까이 세움(그림을 먼저 받아 둠). 반환: 세웠는지
+  async spawnPreview(type) {
+    const def = this.monsterDefs[type];
+    if (!def || !this.map.spawnZones.length) return false;
+    const spawner = this.spawner;
+    const types = [type, ...(def.moves || []).filter((mv) => mv.kind === 'summon').map((mv) => mv.monster)];
+    for (const t of types) await this.loadMonsterTexture(t);
+    if (spawner !== this.spawner || !this.sys.isActive()) return false; // 그새 맵을 옮김
+    const m = spawner.spawnAt(type, this.pos.x, this.pos.y);
+    if (!m) return false;
+    this.addMonsterView(m);
+    return true;
+  }
+
   // 날아가는 여우불(spawner.shots): 푸른 불덩이 + 꼬리 빛
   drawShots() {
     const shots = this.spawner.shots;
@@ -1970,7 +2006,7 @@ export class MapScene extends Phaser.Scene {
   // ---------- 관리자 모드에서 부르는 것(docs/spec/admin_mode.md, 창은 src/ui/adminPanel.js) ----------
   // 한 방: 맞힌 몬스터의 남은 체력만큼
   adminDamage(target, damage) {
-    return this.d.admin.oneHit ? Math.max(damage, target.hp) : damage;
+    return this.d.admin.oneHit ? Math.max(damage, Math.ceil(target.hp / (target.guard || 1))) : damage;
   }
 
   // 레벨을 바로 정함: 최대 체력·데미지 보너스가 바로 바뀌고 체력 가득, 레벨업 연출 없음
@@ -2164,7 +2200,7 @@ export class MapScene extends Phaser.Scene {
 
     // 몬스터
     const target = { x: this.pos.x, y: this.pos.y, alive: !this.dead && !this.transitioning };
-    const { born, bites, gone } = this.spawner.update(dt, target);
+    const { born, bites, gone, burst } = this.spawner.update(dt, target);
     for (const m of born) this.addMonsterView(m);
     for (const b of bites) this.onBitten(b);
     // 포기해 사라진 분신: 연기
@@ -2174,6 +2210,12 @@ export class MapScene extends Phaser.Scene {
       this.monsterViews.delete(m.id);
     }
     this.drawShots();
+    this.drawPillars();
+    for (const p of burst || []) {
+      waterBurst(this, p.x, p.y, p.radius, 74, p.color);
+      this.sfx.play(p.sound || 'splash');
+    }
+    if (burst && burst.length) this.cameras.main.shake(90, 0.003);
     for (const m of this.spawner.monsters) {
       const view = this.monsterViews.get(m.id);
       if (view) view.update(dt, m);

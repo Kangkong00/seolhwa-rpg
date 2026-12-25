@@ -15,7 +15,7 @@ export function findTarget(pos, facing, monsters, reach, width) {
   let best = null;
   let bestDist = Infinity;
   for (const m of monsters) {
-    if (m.hp <= 0) continue;
+    if (m.hp <= 0 || m.hidden) continue; // 사라진 것(물귀신)은 겨누지 않음
     const dx = m.x - pos.x;
     const dy = m.y - pos.y;
     const forward = dx * d.x + dy * d.y; // 앞쪽 거리
@@ -33,12 +33,15 @@ export function findTarget(pos, facing, monsters, reach, width) {
 // 맞히기: 체력을 깎고, 맞은 방향으로 밀려나게 함 (실제 이동은 monsters.js의 updateMonster에서 벽을 피해 조금씩)
 // 반환: { damage, killed }
 export function hitMonster(m, facing, damage, knockbackPx, stunMs) {
+  if (m.guard) damage *= m.guard; // 웅크린 동안(자라 병사) 덜 아픔
   damage = Math.max(1, Math.round(damage)); // 무예 배율로 소수가 되면 반올림(최소 1)
   m.hp = Math.max(0, m.hp - damage);
   m.knockDir = facing;
   // 우두머리(superArmor)는 맞아도 멈칫하지 않고 조금만 밀려남 — 예고·공격이 끊기지 않게(docs/spec/tier4_9.md 3)
-  m.knockLeft = m.superArmor ? Math.min(knockbackPx, 4) : knockbackPx;
-  if (!m.superArmor) m.stunMs = stunMs;
+  // 웅크린 동안도 멈칫·밀림 없음(웅크림이 끊기지 않게)
+  const firm = m.superArmor || !!m.guard;
+  m.knockLeft = firm ? Math.min(knockbackPx, 4) : knockbackPx;
+  if (!firm) m.stunMs = stunMs;
   m.hitCount = (m.hitCount || 0) + 1;
   m.state = 'rest';
   m.timer = stunMs;
@@ -67,7 +70,7 @@ export function aimAssist(pos, facing, monsters, { radius, reach, width, maxStep
   let best = null;
   let bestKey = Infinity;
   for (const m of monsters) {
-    if (m.hp <= 0) continue;
+    if (m.hp <= 0 || m.hidden) continue; // 사라진 것(물귀신)은 겨누지 않음
     const dist = Math.hypot(m.x - pos.x, m.y - pos.y);
     if (dist > radius) continue;
     const key = (m.aggro ? 0 : 1e6) + dist; // 반격 중이면 먼저

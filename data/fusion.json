@@ -324,7 +324,13 @@
       "bigShake": "산울림",
       "goldClaw": "곰발톱",
       "tigerClaw": "범발톱",
-      "starBurst": "별무리"
+      "starBurst": "별무리",
+      "bubble": "물방울",
+      "lantern": "등불",
+      "scale": "비늘빛",
+      "pincer": "집게",
+      "ripple": "물결",
+      "waterspout": "물줄기"
     }
   },
   "training": {
