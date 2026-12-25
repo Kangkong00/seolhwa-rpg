@@ -91,6 +91,7 @@
 
 - 글: `data/story/ch2.json`~`ch7.json`(장마다 의뢰 7개·사람·몬스터·맵 이름·방 글·산골 고을 사람들 새 말·장 마무리). 레벨(40~100)·보상·마릿수는 임시값.
 - **그림이 오면**: 사람(`npcs.json`)·몬스터·맵을 그 파일의 id대로 넣고 `"ready": true` → 의뢰가 앞 장 뒤에 저절로 이어짐(`core/quests.js mergeChapters`). 앞 장이 꺼져 있으면 뒤 장도 안 켜짐.
+- **그림 프롬프트**: 2장 151~172 `docs/prompts_2026-12-24_chapter2.md`, 3~7장 173~282 `docs/prompts_2026-12-25_chapter3.md`~`chapter7.md`(장마다 22장, `tools/data/prompts_chapters.py`가 만듦 — 전리품·무기 이름도 여기 있음).
 - 레벨 표는 아직 40까지. 장을 켤 때 함께 늘림.
 - 첫 길지기 싸움은 체력을 다 깎으면 이름을 부르는 장면으로 끝남(죽이지 않음). 지금은 단서 글로만 — 싸움 연출은 그림이 올 때.
 - 글을 고치면 `python3 tools/data/story_book.py`, 장 마무리 글이면 `python3 tools/data/legend_font.py`도.
