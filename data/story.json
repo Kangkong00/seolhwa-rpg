@@ -1,7 +1,6 @@
 {
  "_설명": "1장 이야기(docs/spec/story.md 3). enter=우두머리 방에 처음 들어갈 때 화면 아래 글(맡은 의뢰와 상관없이 한 번), npcs=의뢰 진행에 따라 바뀌는 마을 사람 말(after=이 의뢰를 마친 뒤부터, 맨 뒤의 맞는 것을 씀. greeting은 첫인사), tree=마을 서낭나무 빛, endings=장 마무리 화면(src/ui/legend.js와 같은 틀 — 글을 바꾸면 tools/data/legend_font.py)",
  "lineMs": 3600,
- "nextText": "2장 강나루는 준비 중",
  "tree": {
   "x": 437,
   "y": 572,

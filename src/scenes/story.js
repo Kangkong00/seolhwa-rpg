@@ -65,7 +65,10 @@ export class Story {
       // 레벨이 모자라도(방물장수 25) 이야기에서 찾아가야 하거나 이미 도와준 사람은 보임
       v.forceShow = this.defs.some((d) => d.giver === v.npc.id && d.requires && this.s.quests[d.requires] === 'done');
     }
-    if (this.tree) this.tree.level = this.defs.filter((d) => this.s.quests[d.id] === 'done').length / this.defs.length;
+    if (this.tree) {
+      const own = this.defs.filter((d) => !d.chapter); // 마을 나무는 1장 의뢰로만 밝아짐
+      this.tree.level = own.filter((d) => this.s.quests[d.id] === 'done').length / own.length;
+    }
   }
 
   // 몬스터를 쓰러뜨림
@@ -85,7 +88,7 @@ export class Story {
     if (q.ending) {
       this.s.npcMenu.close();
       this.s.d.showLegend(this.cfg.endings[q.ending]);
-    } else if (q.requires) {
+    } else if (q.requires && !q.chapter) {
       this.brighter = true; // 대화창을 닫으면 알림(말을 가리지 않게)
     }
   }

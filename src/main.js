@@ -1,4 +1,5 @@
 // 시작점: 데이터 파일을 읽고 Phaser 게임을 만듦.
+import { mergeChapters } from './core/quests.js';
 import { MapScene } from './scenes/MapScene.js';
 import { loadSave } from './save/localSave.js';
 import { legendSeen, markLegendSeen, playLegend } from './ui/legend.js';
@@ -56,6 +57,8 @@ async function boot() {
     fetchJson('data/legend.json'),
     fetchJson('data/story.json'),
   ]);
+  const chapters = await Promise.all([2, 3, 4, 5, 6, 7].map((n) => fetchJson(`data/story/ch${n}.json`))); // 2~7장(docs/spec/story.md 4)
+  mergeChapters(quests, storyData, chapters);
   setSlotCount(game.skillSlots); // 무예 칸 수
   // 머리 장비 위치(옷·자세별, 모자 종류와 무관)
   const headAnchors = await fetchJson(items.headAnchors);
@@ -187,7 +190,7 @@ async function boot() {
   // 첫 화면 전설(docs/spec/story.md 2): 이 기기에서 처음 한 번, 성황당 「돌 얹기」로 다시.
   // 떠 있는 동안 게임은 멈춤(던전에서 저장한 사람이 맞지 않게). 주소에 ?nolegend를 붙이면 건너뜀(시험용)
   // 장 마무리(data/story.json endings)도 같은 화면을 씀: 바꿀 것만 넘김
-  const showLegend = (ending = null) => {
+  const showLegend = (ending = null, after = null) => {
     const scene = phaserGame.scene.getScene('map');
     scene.scene.pause();
     music.play(legend.music);
@@ -196,6 +199,7 @@ async function boot() {
         if (!ending) markLegendSeen();
         scene.scene.resume();
         music.setMap(scene.d.mapId);
+        if (after) after(); // 이야기 읽기 창에서 열었으면 다시 멈춰 둠
       },
     });
   };
@@ -213,6 +217,7 @@ async function boot() {
     npcs,
     questsData: quests,
     storyData,
+    chapters,
     recipes,
     fusion,
     sfx,

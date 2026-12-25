@@ -19,6 +19,22 @@ export function currentQuest(defs, qs) {
   return defs.find((q) => qs[q.id] !== 'done' && (!q.requires || qs[q.requires] === 'done')) || null;
 }
 
+// 준비된 장(data/story/chN.json, ready: true)을 1장 뒤에 이어 붙임. 앞 장이 준비 안 됐으면 거기서 멈춤
+// questsData·story를 직접 바꿈. 붙은 의뢰에는 chapter 번호가 있음(1장 의뢰에는 없음)
+export function mergeChapters(questsData, story, chapters) {
+  for (const c of chapters) {
+    if (!c.ready) {
+      story.nextText = `${c.title}: 준비 중`;
+      return;
+    }
+    questsData.quests.push(...c.quests.map((q) => ({ ...q, chapter: c.chapter })));
+    Object.assign(story.enter, c.enter);
+    for (const [id, list] of Object.entries(c.npcTalk)) story.npcs[id] = [...(story.npcs[id] || []), ...list];
+    story.endings[`chapter${c.chapter}`] = c.ending;
+  }
+  story.nextText = '모든 이야기를 마쳤습니다';
+}
+
 // 화면에 보일 가진 수/필요 수(첫 번째 조건)
 export function questCount(q, inv, kills = {}) {
   const [item] = Object.entries(q.need || {});

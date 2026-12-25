@@ -94,3 +94,4 @@
 - **2026-12-24 첫 화면 전설**: 게임 이름 「서낭길의 전설」. `src/ui/legend.js`·`data/legend.json`·`docs/spec/story.md`. `main.js showLegend`가 장면을 멈추고 띄움(처음 한 번, 성황당 「돌 얹기」). **시험은 주소에 `?nolegend`**(없으면 전설이 화면을 덮어 누르기가 안 됨), 전설 시험은 `legend.mjs`. 글을 바꾸면 `tools/data/legend_font.py`. 
 - **2026-12-24 1장 이야기**: `core/quests.js`(requires·kill·countKill), `scenes/story.js`(할 일·느낌표·단서 글·서낭나무 빛), 글은 `data/quests.json`·`data/story.json`. 의뢰는 이제 `npcs.json`이 아니라 의뢰의 `giver`로 찾음. 시험 `story.mjs`. **남은 일**: 2장 강나루는 맵·몬스터 그림이 필요(기획 쪽), 관리자 「지금 할 일 이루기」로 이야기만 빨리 볼 수 있음.
 - **2026-12-24 2장 준비**: 설계 초안 `docs/spec/chapter2_river.md`, Flow 151~172 `docs/prompts_2026-12-24_chapter2.md`. 강콩 확인과 그림을 기다림. 그림이 오면 초안의 "Claude Code가 할 일" 순서로.
+- **2026-12-25 2~7장 이야기**: 글은 `data/story/ch2~7.json`, `core/quests.js mergeChapters`가 `ready: true`인 장만 이어 붙임(지금은 모두 false). 읽기 창 `ui/storyReader.js`, 시험 `storychapters.mjs`. **남은 일**: 장마다 맵 7·몬스터 6·사람 그림, 레벨 표 40 이후, 3~7장 Flow 프롬프트(아직 안 만듦), 첫 길지기 싸움 연출.

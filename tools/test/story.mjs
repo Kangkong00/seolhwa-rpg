@@ -92,7 +92,7 @@ await page.touchscreen.tap(420, 200);
 await page.waitForFunction(() => !document.getElementById('legend'), null, { timeout: 10000 });
 await page.waitForTimeout(out ? 4000 : 300);
 await shot('after');
-ok((await track()) === story.nextText, '마친 뒤 할 일 글');
+ok((await track()) === `${J('story/ch2.json').title}: 준비 중`, '마친 뒤 할 일 글');
 ok((await talk('chief')).text === story.npcs.chief.at(-1).lines[0], '마친 뒤 촌장 말');
 // 우두머리 방 글은 한 번만
 const enter = await page.evaluate(() => { const s = seolhwa.game.scene.getScene('map'); const old = s.d.mapId; s.d.mapId = 'dungeon_tiger_2'; s.story.queue = []; s.story.entered(); const a = s.story.queue.length; s.story.queue = []; s.story.entered(); const b = s.story.queue.length; s.d.mapId = old; return [a, b]; });

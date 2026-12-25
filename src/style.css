@@ -2216,3 +2216,82 @@ button {
   from { opacity: 0; transform: scale(1.12); filter: blur(6px); }
   to { opacity: 1; transform: none; filter: none; }
 }
+
+/* 이야기 읽기(관리자 설정 탭, src/ui/storyReader.js) */
+#story-reader {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  padding: calc(env(safe-area-inset-top) + 8px) calc(env(safe-area-inset-right) + 12px) 0 calc(env(safe-area-inset-left) + 12px);
+  background: #17120c;
+  color: #f3ead6;
+}
+
+#story-reader .sr-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-bottom: 8px;
+}
+
+#story-reader button {
+  min-height: 40px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 14px;
+  color: #f3ead6;
+  background: #3a2d1c;
+  border: 1px solid #7d6540;
+  border-radius: 6px;
+}
+
+#story-reader button.on {
+  color: #1c150c;
+  background: #e2b866;
+}
+
+#story-reader .sr-close {
+  margin-left: auto;
+}
+
+#story-reader .sr-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  padding-bottom: calc(env(safe-area-inset-bottom) + 24px);
+  font-size: 15px;
+  line-height: 1.65;
+}
+
+#story-reader .sr-body > * {
+  max-width: 640px;
+  margin: 0 auto 10px;
+  white-space: pre-line;
+}
+
+#story-reader h2 {
+  font-size: 20px;
+  color: #ffd98a;
+}
+
+#story-reader h3 {
+  padding-top: 14px;
+  font-size: 16px;
+  color: #ffd98a;
+}
+
+#story-reader .sr-clue {
+  padding-left: 14px;
+  border-left: 2px solid #7d6540;
+  color: #cfe0e6;
+}
+
+#story-reader .sr-me {
+  text-align: right;
+  color: #e2b866;
+}

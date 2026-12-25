@@ -2,6 +2,7 @@
 // 시험을 빠르게 하려고 원하는 상태로 바로 건너뜀. 규칙은 src/core의 보통 함수만 부름(관리자 전용 규칙 없음 —
 // MMO 때는 서버 명령으로 바꾸면 됨). 안 죽기·한 방은 저장하지 않음(scene.d.admin).
 // getScene() = 지금 MapScene(맵을 옮기면 장면이 바뀌므로 매번 물어봄)
+import { openStoryReader } from './storyReader.js';
 import { addItem, addCoins, equipFromBag } from '../core/equipment.js';
 import { gradeOf, setMasteryGrade, hasMastery } from '../core/mastery.js';
 import { maxLevel } from '../core/progress.js';
@@ -452,7 +453,7 @@ export class AdminPanel {
     }), this.btn('지금 할 일 이루기', () => {
       // 이야기만 빨리 보기: 지금 의뢰를 맡고 필요한 것을 채움(드리기·알리기는 직접)
       const q = s.story.quest;
-      if (!q) return this.note('1장 의뢰를 모두 마쳤습니다');
+      if (!q) return this.note(s.story.trackText());
       if (q.instant) return this.note(s.story.trackText());
       acceptQuest(q, s.quests);
       for (const [id, n] of Object.entries(q.need || {})) addItem(s.equip, s.itemDefs, id, n);
@@ -463,6 +464,10 @@ export class AdminPanel {
       s.story.refresh();
       s.save();
       this.note(`「${q.name}」 → ${s.story.trackText()}`);
+    })));
+    body.appendChild(this.row('이야기 1~7장', this.btn('읽기 (결말 포함)', () => {
+      this.close();
+      openStoryReader(s);
     })));
     body.appendChild(this.row('격자 편집', this.btn('열기', () => {
       this.close();

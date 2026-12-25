@@ -55,6 +55,7 @@ function makePainter(canvas) {
   const lit = TREES.map(() => 0);
   let shown = 0; // 나무가 보이는 정도
   let scene = 'dark';
+  let count = 1; // 'lit' 장면에서 켜진 나무 수
   let since = 0;
   let clock = 0;
 
@@ -65,6 +66,7 @@ function makePainter(canvas) {
     if (scene === 'fade') return i === 0 || since < 0.9 + (TREES.length - 1 - i) * 0.55 ? 1 : 0;
     if (scene === 'last') return i === 0 ? 0.42 + 0.2 * Math.sin(clock * 9) * Math.sin(clock * 3.1) - (Math.sin(clock * 1.7) > 0.86 ? 0.3 : 0) : 0;
     if (scene === 'title') return since > i * 0.12 ? 1 : 0;
+    if (scene === 'lit') return i < count ? 1 : i === count && since > 1 ? 0.3 + 0.22 * Math.sin(clock * 5) * Math.sin(clock * 1.9) : 0; // 2장부터: 켜진 나무 count그루, 다음 나무는 깜빡임
     if (scene === 'solo') return i === 0 ? 1 : 0; // 장 마무리: 우리 마을 나무만
     if (scene === 'second') return i === 0 ? 1 : i === 1 && since > 1 ? 0.3 + 0.22 * Math.sin(clock * 5) * Math.sin(clock * 1.9) : 0; // 다음 고을 나무가 깜빡임
     return 0;
@@ -138,7 +140,8 @@ function makePainter(canvas) {
 
   return {
     resize,
-    setScene(name) {
+    setScene(name, n = 1) {
+      count = n;
       scene = name;
       since = 0;
     },
@@ -279,7 +282,7 @@ export function playLegend(cfg, { onDone = () => {} } = {}) {
   };
   const title = () => {
     page = cfg.pages.length;
-    painter.setScene(cfg.titleScene || 'title');
+    painter.setScene(cfg.titleScene || 'title', cfg.titleN);
     clearTimeout(timer);
     root.classList.remove('full');
     root.classList.add('title');
@@ -300,7 +303,7 @@ export function playLegend(cfg, { onDone = () => {} } = {}) {
     const p = cfg.pages[page];
     full = false;
     root.classList.remove('full');
-    painter.setScene(p.scene);
+    painter.setScene(p.scene, p.n);
     text.replaceChildren(...p.lines.map((l, i) => {
       const el = lineEl(l);
       el.style.animationDelay = `${i * cfg.lineMs}ms`;
